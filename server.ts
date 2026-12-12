@@ -724,6 +724,12 @@ async function startServer() {
   });
   app.use(express.json({ limit: '100kb' }));
 
+  const safeAsync =
+    (handler: (req: Request, res: Response, next: NextFunction) => Promise<void>) =>
+    (req: Request, res: Response, next: NextFunction) => {
+      Promise.resolve(handler(req, res, next)).catch(next);
+    };
+
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       status: 'ok',
@@ -765,6 +771,7 @@ async function startServer() {
     const adminClient = createAdminSupabaseClient(cfg);
 
     try {
+      let handledByAdmin = false;
       if (adminClient) {
         const { error: createErr } = await adminClient.auth.admin.createUser({
           email,
@@ -776,83 +783,94 @@ async function startServer() {
             monthly_allowance: monthlyAllowance,
           },
         });
-        if (createErr) {
-          res.status(400).json({ error: createErr.message });
+        if (!createErr) {
+          handledByAdmin = true;
+          const { data: loginData, error: loginErr } = await anonClient.auth.signInWithPassword({
+            email,
+            password,
+          });
+          if (loginErr || !loginData.session || !loginData.user) {
+            res.status(400).json({
+              error: loginErr?.message || 'Account created, but sign-in failed. Please try signing in.',
+            });
+            return;
+          }
+          const userClient = createUserSupabaseClient(cfg, loginData.session.access_token);
+          const profile = await ensureProfileRow(userClient, loginData.user, {
+            displayName: fullName,
+            program,
+            monthlyAllowance,
+          });
+          res.status(201).json({
+            user: {
+              uid: loginData.user.id,
+              email: loginData.user.email || email,
+              displayName: profile.displayName,
+            },
+            session: {
+              accessToken: loginData.session.access_token,
+              refreshToken: loginData.session.refresh_token,
+            },
+            profile,
+          });
           return;
         }
-        const { data: loginData, error: loginErr } = await anonClient.auth.signInWithPassword({
+
+        const adminErrMsg = createErr.message || String(createErr) || 'Unable to create account.';
+        // If service role key lacks admin permission (e.g. anon key supplied by mistake), fall back to standard signUp
+        if (!/user not allowed|not_admin|invalid api key/i.test(adminErrMsg)) {
+          res.status(400).json({ error: adminErrMsg });
+          return;
+        }
+        console.warn(`Admin createUser skipped (${adminErrMsg}); falling back to anon signUp.`);
+      }
+
+      if (!handledByAdmin) {
+        const { data, error } = await anonClient.auth.signUp({
           email,
           password,
+          options: {
+            data: {
+              display_name: fullName,
+              program,
+              monthly_allowance: monthlyAllowance,
+            },
+          },
         });
-        if (loginErr || !loginData.session || !loginData.user) {
-          res.status(400).json({ error: loginErr?.message || 'Account created, but sign-in failed.' });
+
+        if (error) {
+          res.status(400).json({ error: error.message || 'Unable to create account in Supabase.' });
           return;
         }
-        const userClient = createUserSupabaseClient(cfg, loginData.session.access_token);
-        const profile = await ensureProfileRow(userClient, loginData.user, {
+
+        if (!data.session || !data.user) {
+          res.status(201).json({
+            requiresConfirmation: true,
+            message: `Account created! Please check ${email} to confirm your email address, then sign in.`,
+          });
+          return;
+        }
+
+        const userClient = createUserSupabaseClient(cfg, data.session.access_token);
+        const profile = await ensureProfileRow(userClient, data.user, {
           displayName: fullName,
           program,
           monthlyAllowance,
         });
+
         res.status(201).json({
           user: {
-            uid: loginData.user.id,
-            email: loginData.user.email || email,
+            uid: data.user.id,
+            email: data.user.email || email,
             displayName: profile.displayName,
           },
           session: {
-            accessToken: loginData.session.access_token,
-            refreshToken: loginData.session.refresh_token,
+            accessToken: data.session.access_token,
+            refreshToken: data.session.refresh_token,
           },
           profile,
         });
-        return;
       }
-
-      const { data, error } = await anonClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            display_name: fullName,
-            program,
-            monthly_allowance: monthlyAllowance,
-          },
-        },
-      });
-
-      if (error) {
-        res.status(400).json({ error: error.message });
-        return;
-      }
-
-      if (!data.session || !data.user) {
-        res.status(201).json({
-          requiresConfirmation: true,
-          message: `Account created! Please check ${email} to confirm your email address, then sign in.`,
-        });
-        return;
-      }
-
-      const userClient = createUserSupabaseClient(cfg, data.session.access_token);
-      const profile = await ensureProfileRow(userClient, data.user, {
-        displayName: fullName,
-        program,
-        monthlyAllowance,
-      });
-
-      res.status(201).json({
-        user: {
-          uid: data.user.id,
-          email: data.user.email || email,
-          displayName: profile.displayName,
-        },
-        session: {
-          accessToken: data.session.access_token,
-          refreshToken: data.session.refresh_token,
-        },
-        profile,
-      });
     } catch (err) {
       const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
       res.status(mapped.status).json({ error: mapped.message });
@@ -912,21 +930,26 @@ async function startServer() {
       return;
     }
 
-    const anonClient = createAnonSupabaseClient(cfg);
-    const { data, error } = await anonClient.auth.refreshSession({ refresh_token: refreshToken });
-    if (error || !data.session || !data.user) {
-      res.status(401).json({ error: 'Session refresh failed. Please sign in again.' });
-      return;
-    }
+    try {
+      const anonClient = createAnonSupabaseClient(cfg);
+      const { data, error } = await anonClient.auth.refreshSession({ refresh_token: refreshToken });
+      if (error || !data.session || !data.user) {
+        res.status(401).json({ error: 'Session refresh failed. Please sign in again.' });
+        return;
+      }
 
-    res.json({
-      accessToken: data.session.access_token,
-      refreshToken: data.session.refresh_token,
-      user: {
-        uid: data.user.id,
-        email: data.user.email || '',
-      },
-    });
+      res.json({
+        accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token,
+        user: {
+          uid: data.user.id,
+          email: data.user.email || '',
+        },
+      });
+    } catch (err) {
+      const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
+      res.status(mapped.status).json({ error: mapped.message });
+    }
   });
 
   app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
@@ -939,14 +962,19 @@ async function startServer() {
       return;
     }
 
-    const anonClient = createAnonSupabaseClient(cfg);
-    const { error } = await anonClient.auth.resetPasswordForEmail(email);
-    if (error) {
-      res.status(400).json({ error: error.message });
-      return;
-    }
+    try {
+      const anonClient = createAnonSupabaseClient(cfg);
+      const { error } = await anonClient.auth.resetPasswordForEmail(email);
+      if (error) {
+        res.status(400).json({ error: error.message || 'Unable to send password reset email.' });
+        return;
+      }
 
-    res.json({ ok: true });
+      res.json({ ok: true });
+    } catch (err) {
+      const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
+      res.status(mapped.status).json({ error: mapped.message });
+    }
   });
 
   app.post('/api/auth/logout', (_req: Request, res: Response) => {
@@ -1014,7 +1042,7 @@ async function startServer() {
     }
   });
 
-  app.patch('/api/profile', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.patch('/api/profile', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const body = (req.body || {}) as Record<string, unknown>;
@@ -1079,9 +1107,9 @@ async function startServer() {
     }
 
     res.json({ profile: mapProfileRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.post('/api/expenses', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.post('/api/expenses', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const body = (req.body || {}) as Record<string, unknown>;
@@ -1140,9 +1168,9 @@ async function startServer() {
     await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
 
     res.status(201).json({ expense: mapExpenseRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.put('/api/expenses/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.put('/api/expenses/:id', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 80);
@@ -1208,9 +1236,9 @@ async function startServer() {
     await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
 
     res.json({ expense: mapExpenseRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.delete('/api/expenses/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.delete('/api/expenses/:id', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 80);
@@ -1228,9 +1256,9 @@ async function startServer() {
     }
 
     res.json({ ok: true });
-  });
+  }));
 
-  app.post('/api/budgets', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.post('/api/budgets', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const body = (req.body || {}) as Record<string, unknown>;
@@ -1307,9 +1335,9 @@ async function startServer() {
     await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
 
     res.status(201).json({ budget: mapBudgetRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.put('/api/budgets/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.put('/api/budgets/:id', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 16);
@@ -1364,9 +1392,9 @@ async function startServer() {
     await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
 
     res.json({ budget: mapBudgetRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.patch('/api/budgets/:id/category', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.patch('/api/budgets/:id/category', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 16);
@@ -1447,9 +1475,9 @@ async function startServer() {
     await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
 
     res.json({ budget: mapBudgetRow(updated as Record<string, unknown>) });
-  });
+  }));
 
-  app.delete('/api/budgets/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.delete('/api/budgets/:id', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 16);
@@ -1467,9 +1495,9 @@ async function startServer() {
     }
 
     res.json({ ok: true });
-  });
+  }));
 
-  app.post('/api/goals', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.post('/api/goals', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const body = (req.body || {}) as Record<string, unknown>;
@@ -1519,9 +1547,9 @@ async function startServer() {
     }
 
     res.status(201).json({ goal: mapGoalRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.post('/api/goals/:id/contribute', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.post('/api/goals/:id/contribute', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 80);
@@ -1582,9 +1610,9 @@ async function startServer() {
       goal: mapGoalRow(updatedGoal as Record<string, unknown>),
       profile: mapProfileRow(updatedProfile as Record<string, unknown>),
     });
-  });
+  }));
 
-  app.delete('/api/goals/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.delete('/api/goals/:id', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const id = sanitizeText(req.params.id, 80);
@@ -1602,9 +1630,9 @@ async function startServer() {
     }
 
     res.json({ ok: true });
-  });
+  }));
 
-  app.post('/api/chat', requireSupabaseAuth, async (req: Request, res: Response) => {
+  app.post('/api/chat', requireSupabaseAuth, safeAsync(async (req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
     const role = req.body?.role === 'user' ? 'user' : 'assistant';
@@ -1634,9 +1662,9 @@ async function startServer() {
     }
 
     res.status(201).json({ message: mapChatRow(data as Record<string, unknown>) });
-  });
+  }));
 
-  app.delete('/api/chat', requireSupabaseAuth, async (_req: Request, res: Response) => {
+  app.delete('/api/chat', requireSupabaseAuth, safeAsync(async (_req: Request, res: Response) => {
     const uid = String(res.locals.uid);
     const supabase = res.locals.supabase as SupabaseClient;
 
@@ -1648,7 +1676,7 @@ async function startServer() {
     }
 
     res.json({ ok: true });
-  });
+  }));
 
   // ===========================================================================
   // Gemini AI Endpoints (Authenticated via Supabase + Rate Limited)
@@ -1851,6 +1879,14 @@ async function startServer() {
   // Ensure unmatched /api/* routes return JSON 404 instead of SPA HTML
   app.all('/api/*', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Ensure any Express/middleware error on /api/* returns JSON rather than HTML
+  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status = extractErrorStatus(err);
+    const message =
+      err instanceof Error && err.message.trim() ? err.message.trim() : 'Unexpected server error.';
+    res.status(status && status >= 400 && status < 600 ? status : 500).json({ error: message });
   });
 
   const distPath = path.resolve(__dirname, 'dist');

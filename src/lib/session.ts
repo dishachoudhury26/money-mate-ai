@@ -17,14 +17,35 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-async function readJsonSafe(res: Response): Promise<Record<string, unknown> | null> {
-  const text = await res.text();
-  if (!text) return null;
+interface ParsedResponseBody {
+  json: Record<string, unknown> | null;
+  rawText: string;
+  isHtml: boolean;
+}
+
+async function readResponseSafe(res: Response): Promise<ParsedResponseBody> {
+  const rawText = await res.text();
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const trimmed = rawText.trim();
+  const looksLikeHtml =
+    contentType.includes('text/html') ||
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<!DOCTYPE') ||
+    trimmed.startsWith('<html');
+
+  if (!trimmed) {
+    return { json: null, rawText: '', isHtml: looksLikeHtml };
+  }
+
   try {
-    const parsed = JSON.parse(text);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    const parsed = JSON.parse(trimmed);
+    const json =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    return { json, rawText: trimmed, isHtml: false };
   } catch {
-    return null;
+    return { json: null, rawText: trimmed, isHtml: looksLikeHtml };
   }
 }
 
@@ -43,7 +64,7 @@ async function tryRefreshSession(): Promise<boolean> {
         clearAuthTokens();
         return false;
       }
-      const data = await readJsonSafe(res);
+      const { json: data } = await readResponseSafe(res);
       if (data && typeof data.accessToken === 'string' && data.accessToken) {
         accessToken = data.accessToken;
         if (typeof data.refreshToken === 'string' && data.refreshToken) {
@@ -102,20 +123,34 @@ export async function apiRequest<T>(
     }
   }
 
-  const data = await readJsonSafe(res);
+  const { json: data, rawText, isHtml } = await readResponseSafe(res);
+
   if (!res.ok) {
     const serverMessage =
       data && typeof data.error === 'string' && data.error.trim() ? data.error.trim() : null;
     if (serverMessage) {
       throw new Error(serverMessage);
     }
+    if (isHtml) {
+      throw new Error(
+        `${fallbackError || 'Request failed'} (Backend returned HTML HTTP ${res.status} for ${endpoint}. Ensure the Node server is running and Secrets are configured in deployment.)`,
+      );
+    }
+    const snippet = rawText ? `: ${rawText.slice(0, 140)}` : '';
     throw new Error(
-      fallbackError || `Request failed (HTTP ${res.status}). Please refresh and try again.`,
+      `${fallbackError || 'Request failed'} (HTTP ${res.status}${snippet})`,
     );
   }
 
   if (!data) {
-    throw new Error(fallbackError || 'Received an empty response from the server.');
+    if (isHtml) {
+      throw new Error(
+        `${fallbackError || 'Request failed'} (Backend API returned HTML instead of JSON for ${endpoint}. This usually means the deployment is serving static files without the Express server.)`,
+      );
+    }
+    throw new Error(
+      `${fallbackError || 'Received an empty response from the server.'} (HTTP ${res.status})`,
+    );
   }
 
   return data as T;
