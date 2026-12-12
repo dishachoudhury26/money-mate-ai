@@ -1,0 +1,6 @@
+{
+  "name": "MoneyMate AI",
+  "description": "Smart student finance companion for tracking monthly allowances, planning category budgets, building savings goals, monitoring spending alerts, and getting Gemini AI financial advice.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

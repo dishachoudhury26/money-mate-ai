@@ -1,0 +1,815 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — MoneyMate AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d75255405316cac5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#142B4F',
+        'emerald-green': '#16A36A',
+        'success': '#006D44',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7F0',
+        'on-success-container': '#003921',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142B4F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EBF0F7',
+        'light-on-primary-container': '#142B4F',
+        'light-secondary': '#006D44',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E6F7F0',
+        'light-on-secondary-container': '#005232',
+        'light-tertiary': '#32476C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#ECF0FF',
+        'light-on-tertiary-container': '#1A3054',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#141B29',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F7FA',
+        'light-surface-container': '#EEF2F6',
+        'light-surface-container-high': '#E6EBF2',
+        'light-surface-container-highest': '#DCE3EC',
+        'light-on-surface': '#141B29',
+        'light-surface-variant': '#E6EBF2',
+        'light-on-surface-variant': '#4B5565',
+        'light-outline': '#737D8C',
+        'light-outline-variant': '#DCE3EC',
+        'light-inverse-surface': '#142B4F',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#B2C7F3',
+        'light-shadow': '#142B4F',
+        'light-scrim': '#0B1628',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-screen flex bg-light-background">
+
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-light-scrim/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Persistent Left Sidebar -->
+    <aside id="app-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 min-h-screen bg-light-surface border-r border-light-outline-variant flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter">
+      <div class="flex flex-col">
+        <!-- Brand Logo -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-light-outline-variant">
+          <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-gutter-sm">
+            <div class="w-8 h-8 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md text-light-primary leading-tight" data-design-text-token="title-md">MoneyMate AI</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Student Finance</span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleSidebar()" aria-label="Close navigation menu" class="lg:hidden p-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav class="p-4 flex flex-col gap-gutter-md" aria-label="Primary Navigation">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Overview</span>
+            <a href="../main-dashboard/MainDashboard.html" aria-current="page" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-[0_2px_6px_rgba(20,43,79,0.18)] whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">dashboard</span>
+              <span data-design-text-token="label-lg">Dashboard</span>
+            </a>
+            <a href="../expense-tracker/ExpenseTracker.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+              <span data-design-text-token="label-lg">Expenses</span>
+            </a>
+            <a href="../budget-planner/BudgetPlanner.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">pie_chart</span>
+              <span data-design-text-token="label-lg">Budgets</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Intelligence</span>
+            <a href="../ai-financial-assistant/AIFinancialAssistant.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+              <span data-design-text-token="label-lg">AI Assistant</span>
+            </a>
+            <a href="../savings-goals/SavingsGoals.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">savings</span>
+              <span data-design-text-token="label-lg">Savings Goals</span>
+            </a>
+            <a href="../smart-spending-alerts/SmartSpendingAlerts.html" class="flex items-center justify-between px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px]">notifications_active</span>
+                <span data-design-text-token="label-lg">Spending Alerts</span>
+              </span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error text-light-on-error font-label text-label-md tabular-nums">3</span>
+            </a>
+            <a href="../smart-purchase-advisor/SmartPurchaseAdvisor.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
+              <span data-design-text-token="label-lg">Purchase Advisor</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Account</span>
+            <a href="#settings" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">settings</span>
+              <span data-design-text-token="label-lg">Settings</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-light-outline-variant">
+        <div class="p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Allowance Health</span>
+            <span class="font-label text-label-md text-light-secondary tabular-nums">₹2,000 left</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div class="h-full bg-emerald-green rounded-full w-[40%]"></div>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">40% remaining • 24 days left</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Sticky Top Navigation Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-light-surface border-b border-light-outline-variant px-4 sm:px-6 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" onclick="toggleSidebar()" aria-label="Open navigation menu" class="lg:hidden p-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+          <div class="flex lg:hidden items-center gap-gutter-xs">
+            <div class="w-7 h-7 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+              <span class="material-symbols-outlined text-[16px]">account_balance_wallet</span>
+            </div>
+            <span class="font-headline text-title-md text-light-primary" data-design-text-token="title-md">MoneyMate AI</span>
+          </div>
+          <div class="hidden sm:flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface">
+            <span class="material-symbols-outlined text-[16px] text-light-primary">calendar_today</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">December 2026</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+          <a href="../smart-spending-alerts/SmartSpendingAlerts.html" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container-low hover:text-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-light-error text-light-on-error font-label text-label-sm flex items-center justify-center tabular-nums">3</span>
+          </a>
+
+          <div class="flex items-center gap-gutter-sm pl-2 border-l border-light-outline-variant">
+            <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary font-label text-label-md flex items-center justify-center">
+              AS
+            </div>
+            <div class="hidden md:flex flex-col">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Aarav Sharma</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">B.Tech • Sem 5</span>
+            </div>
+            <button type="button" aria-label="Account menu" class="p-1 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]">expand_more</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto flex flex-col gap-gutter-xl">
+
+        <!-- Page Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-lg text-light-on-surface tracking-tight" data-design-text-token="headline-lg">Financial Overview</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Welcome back, Aarav. Here is your December allowance snapshot.</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm w-full sm:w-auto">
+            <a href="../ai-financial-assistant/AIFinancialAssistant.html" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-gutter-xs px-4 py-2.5 rounded bg-light-surface text-light-primary border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] text-emerald-green" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg">Ask AI</span>
+            </a>
+            <a href="../expense-tracker/ExpenseTracker.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-gutter-xs px-4 py-2.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-tertiary transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg">Add Expense</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 4 Financial Summary KPI Cards -->
+        <section aria-label="Financial Summary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- Monthly Allowance -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-5 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Monthly Allowance</span>
+              <span class="w-9 h-9 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-headline text-headline-lg text-light-on-surface tracking-tight tabular-nums" data-design-text-token="headline-lg">₹5,000</p>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-full"></div>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs pt-0.5">
+                <span class="px-2 py-0.5 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm whitespace-nowrap">Credited 01 Dec</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant whitespace-nowrap">Fixed</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Total Expenses -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-5 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total Expenses</span>
+              <span class="w-9 h-9 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">trending_down</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-headline text-headline-lg text-light-on-surface tracking-tight tabular-nums" data-design-text-token="headline-lg">₹3,000</p>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-warning rounded-full w-[60%]"></div>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs pt-0.5">
+                <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums whitespace-nowrap">60% used</span>
+                <span class="font-body text-body-sm text-light-secondary tabular-nums whitespace-nowrap">-28% vs Nov</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Remaining Balance -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-5 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Remaining Balance</span>
+              <span class="w-9 h-9 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">account_balance</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-headline text-headline-lg text-light-secondary tracking-tight tabular-nums" data-design-text-token="headline-lg">₹2,000</p>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-emerald-green rounded-full w-[40%]"></div>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs pt-0.5">
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums whitespace-nowrap">₹83/day safe</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">24d left</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Total Savings -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-5 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center justify-between">
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total Savings</span>
+              <span class="w-9 h-9 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">savings</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-gutter-xs">
+              <p class="font-headline text-headline-lg text-light-on-surface tracking-tight tabular-nums" data-design-text-token="headline-lg">₹500</p>
+              <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-emerald-green rounded-full w-[50%]"></div>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-xs pt-0.5">
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums whitespace-nowrap">+₹500 Dec</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">₹4,500 total</span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Analytics Chart + Category Breakdown -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- Monthly Spending Analytics Chart -->
+          <article class="lg:col-span-7 bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Monthly Spending Analytics</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Spending vs. ₹5,000 allowance (Jul – Dec 2026)</p>
+              </div>
+              <div class="flex items-center gap-gutter-md">
+                <span class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant">
+                  <span class="w-2.5 h-2.5 rounded-full bg-light-primary"></span> Spent
+                </span>
+                <span class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-green"></span> Saved
+                </span>
+                <div class="hidden sm:inline-flex items-center rounded-md bg-light-surface-container-low p-0.5 border border-light-outline-variant">
+                  <span class="px-2.5 py-1 rounded bg-light-surface text-light-primary font-label text-label-sm shadow-sm">6M</span>
+                  <span class="px-2.5 py-1 text-light-on-surface-variant font-label text-label-sm">3M</span>
+                </div>
+              </div>
+            </header>
+
+            <!-- Bespoke SVG Stacked Bar Chart -->
+            <div class="w-full pt-2">
+              <svg viewBox="0 0 600 236" class="w-full h-auto overflow-visible" role="img" aria-label="Monthly spending and savings stacked bar chart from July to December 2026">
+                <!-- Current Month Highlight Band -->
+                <rect x="498" y="10" width="74" height="218" rx="8" fill="#F5F7FA"></rect>
+
+                <!-- Y-Axis Gridlines & Labels -->
+                <line x1="48" y1="24" x2="584" y2="24" stroke="#16A36A" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.65"></line>
+                <text x="40" y="28" text-anchor="end" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="500">₹5k</text>
+                <text x="584" y="16" text-anchor="end" fill="#138456" font-family="Inter, sans-serif" font-size="10" font-weight="600">Allowance ₹5,000</text>
+
+                <line x1="48" y1="112" x2="584" y2="112" stroke="#DCE3EC" stroke-width="1" stroke-dasharray="3 3"></line>
+                <text x="40" y="116" text-anchor="end" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="500">₹2.5k</text>
+
+                <line x1="48" y1="200" x2="584" y2="200" stroke="#DCE3EC" stroke-width="1.2"></line>
+                <text x="40" y="204" text-anchor="end" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="500">₹0</text>
+
+                <!-- Jul: Spent 4100, Saved 900 -->
+                <g>
+                  <text x="95" y="16" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">₹4.1k</text>
+                  <rect x="75" y="24" width="40" height="30" rx="5" fill="#16A36A"></rect>
+                  <rect x="75" y="56" width="40" height="144" rx="5" fill="#142B4F"></rect>
+                  <text x="95" y="220" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="12" font-weight="500">Jul</text>
+                </g>
+
+                <!-- Aug: Spent 3800, Saved 1200 -->
+                <g>
+                  <text x="183" y="16" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">₹3.8k</text>
+                  <rect x="163" y="24" width="40" height="40" rx="5" fill="#16A36A"></rect>
+                  <rect x="163" y="66" width="40" height="134" rx="5" fill="#142B4F"></rect>
+                  <text x="183" y="220" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="12" font-weight="500">Aug</text>
+                </g>
+
+                <!-- Sep: Spent 4600, Saved 400 -->
+                <g>
+                  <text x="271" y="16" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">₹4.6k</text>
+                  <rect x="251" y="24" width="40" height="12" rx="5" fill="#16A36A"></rect>
+                  <rect x="251" y="38" width="40" height="162" rx="5" fill="#142B4F"></rect>
+                  <text x="271" y="220" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="12" font-weight="500">Sep</text>
+                </g>
+
+                <!-- Oct: Spent 3500, Saved 1500 -->
+                <g>
+                  <text x="359" y="16" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">₹3.5k</text>
+                  <rect x="339" y="24" width="40" height="51" rx="5" fill="#16A36A"></rect>
+                  <rect x="339" y="77" width="40" height="123" rx="5" fill="#142B4F"></rect>
+                  <text x="359" y="220" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="12" font-weight="500">Oct</text>
+                </g>
+
+                <!-- Nov: Spent 4200, Saved 800 -->
+                <g>
+                  <text x="447" y="16" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="11" font-weight="600">₹4.2k</text>
+                  <rect x="427" y="24" width="40" height="26" rx="5" fill="#16A36A"></rect>
+                  <rect x="427" y="52" width="40" height="148" rx="5" fill="#142B4F"></rect>
+                  <text x="447" y="220" text-anchor="middle" fill="#475569" font-family="Inter, sans-serif" font-size="12" font-weight="500">Nov</text>
+                </g>
+
+                <!-- Dec (Current): Spent 3000, Saved 500 -->
+                <g>
+                  <text x="535" y="68" text-anchor="middle" fill="#142B4F" font-family="Inter, sans-serif" font-size="11" font-weight="700">₹3.0k</text>
+                  <rect x="515" y="76" width="40" height="16" rx="5" fill="#16A36A"></rect>
+                  <rect x="515" y="94" width="40" height="106" rx="5" fill="#142B4F"></rect>
+                  <text x="535" y="220" text-anchor="middle" fill="#142B4F" font-family="Inter, sans-serif" font-size="12" font-weight="700">Dec</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Chart Insights Footer -->
+            <footer class="pt-3 border-t border-light-outline-variant grid grid-cols-3 gap-gutter-sm text-left">
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-light-on-surface-variant">6-Mo Avg Spend</span>
+                <span class="font-label text-label-md text-light-on-surface tabular-nums">₹3,867 / mo</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-light-on-surface-variant">Highest Spend</span>
+                <span class="font-label text-label-md text-light-on-surface tabular-nums">Sep (₹4,600)</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-body text-body-sm text-light-on-surface-variant">Best Savings</span>
+                <span class="font-label text-label-md text-light-secondary tabular-nums">Oct (₹1,500)</span>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Category-wise Expense Breakdown -->
+          <article class="lg:col-span-5 bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between">
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Category Breakdown</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">₹3,000 spent across 5 categories</p>
+              </div>
+              <a href="../budget-planner/BudgetPlanner.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">View budgets</a>
+            </header>
+
+            <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-gutter-md">
+              <!-- Bespoke SVG Donut Chart -->
+              <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 140 140" class="w-full h-full -rotate-90" role="img" aria-label="Category expense breakdown donut chart">
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#E8EDF3" stroke-width="18"></circle>
+                  <!-- Food 40% -->
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#142B4F" stroke-width="18" stroke-dasharray="130.69 326.73" stroke-dashoffset="0"></circle>
+                  <!-- Shopping 22% -->
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#D97706" stroke-width="18" stroke-dasharray="71.88 326.73" stroke-dashoffset="-130.69"></circle>
+                  <!-- Transport 16% -->
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#16A36A" stroke-width="18" stroke-dasharray="52.28 326.73" stroke-dashoffset="-202.57"></circle>
+                  <!-- Education 14% -->
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#234375" stroke-width="18" stroke-dasharray="45.74 326.73" stroke-dashoffset="-254.85"></circle>
+                  <!-- Entertainment 8% -->
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="#64748B" stroke-width="18" stroke-dasharray="26.14 326.73" stroke-dashoffset="-300.59"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                  <span class="font-headline text-title-md text-light-on-surface tabular-nums">₹3,000</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Spent</span>
+                </div>
+              </div>
+
+              <!-- Category Progress Bars with Color Dots -->
+              <div class="flex-1 w-full flex flex-col gap-gutter-sm">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface whitespace-nowrap">
+                      <span class="w-2 h-2 rounded-full bg-light-primary shrink-0"></span>Food
+                    </span>
+                    <span class="font-label text-label-md text-light-on-surface tabular-nums whitespace-nowrap">₹1,200 (40%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                    <div class="h-full bg-light-primary rounded-full w-[40%]"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface whitespace-nowrap">
+                      <span class="w-2 h-2 rounded-full bg-warning shrink-0"></span>Shopping
+                    </span>
+                    <span class="font-label text-label-md text-light-on-surface tabular-nums whitespace-nowrap">₹650 (22%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                    <div class="h-full bg-warning rounded-full w-[22%]"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface whitespace-nowrap">
+                      <span class="w-2 h-2 rounded-full bg-emerald-green shrink-0"></span>Transport
+                    </span>
+                    <span class="font-label text-label-md text-light-on-surface tabular-nums whitespace-nowrap">₹480 (16%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                    <div class="h-full bg-emerald-green rounded-full w-[16%]"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface whitespace-nowrap">
+                      <span class="w-2 h-2 rounded-full bg-light-tertiary shrink-0"></span>Education
+                    </span>
+                    <span class="font-label text-label-md text-light-on-surface tabular-nums whitespace-nowrap">₹420 (14%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                    <div class="h-full bg-light-tertiary rounded-full w-[14%]"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-gutter-xs">
+                    <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface whitespace-nowrap">
+                      <span class="w-2 h-2 rounded-full bg-light-outline shrink-0"></span>Entertainment
+                    </span>
+                    <span class="font-label text-label-md text-light-on-surface tabular-nums whitespace-nowrap">₹250 (8%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                    <div class="h-full bg-light-outline rounded-full w-[8%]"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="pt-3 border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-body text-body-sm text-light-on-surface-variant">Top category: <strong class="font-semibold text-light-on-surface">Food (40%)</strong></span>
+              <span class="px-2 py-0.5 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm whitespace-nowrap">Shopping +₹50 over</span>
+            </footer>
+          </article>
+        </section>
+
+        <!-- AI Insights + Budget & Savings Progress -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <!-- AI-Generated Financial Insights -->
+          <article class="lg:col-span-4 bg-light-primary text-light-on-primary rounded-md p-6 shadow-[0_1px_2px_rgba(20,43,79,0.08),0_6px_16px_rgba(20,43,79,0.12)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-xs">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="w-7 h-7 rounded-md bg-emerald-green flex items-center justify-center text-light-on-primary shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">auto_awesome</span>
+                </span>
+                <h2 class="font-title text-label-lg text-light-on-primary truncate" data-design-text-token="label-lg">AI Financial Insights</h2>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-sm shrink-0 whitespace-nowrap">Gemini AI</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-3 rounded-md bg-light-tertiary/60 border border-light-inverse-primary/20 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-success-container uppercase tracking-wider">Spending Pattern</span>
+                <p class="font-body text-body-sm text-light-on-primary text-pretty" data-design-text-token="body-sm">
+                  Food spending is <strong class="font-semibold">18% higher</strong> than last week due to late-night snack orders.
+                </p>
+              </div>
+              <div class="p-3 rounded-md bg-light-tertiary/60 border border-light-inverse-primary/20 flex flex-col gap-1">
+                <span class="font-label text-label-sm text-success-container uppercase tracking-wider">Actionable Tip</span>
+                <p class="font-body text-body-sm text-light-inverse-primary text-pretty" data-design-text-token="body-sm">
+                  Switching 3 café coffees a week to hostel mess tea frees up <strong class="font-semibold text-light-on-primary">₹450</strong> toward your ₹1,000 goal.
+                </p>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between pt-2 border-t border-light-tertiary">
+              <a href="../ai-financial-assistant/AIFinancialAssistant.html" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-success-container hover:underline">
+                <span data-design-text-token="label-md">Chat with AI</span>
+                <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </a>
+              <a href="../smart-purchase-advisor/SmartPurchaseAdvisor.html" class="font-label text-label-sm text-light-inverse-primary hover:text-light-on-primary hover:underline">Test a Purchase</a>
+            </footer>
+          </article>
+
+          <!-- Monthly Budget & Savings Goal Progress -->
+          <article class="lg:col-span-4 bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-headline text-headline-sm text-light-on-surface truncate" data-design-text-token="headline-sm">Budget &amp; Goals</h2>
+              <a href="../budget-planner/BudgetPlanner.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">Manage</a>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-3.5 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface whitespace-nowrap">Monthly Budget</span>
+                  <span class="font-label text-label-md text-light-primary tabular-nums whitespace-nowrap">67%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full bg-light-primary rounded-full w-[67%]"></div>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹3,000 of ₹4,500 • ₹1,500 left</span>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface whitespace-nowrap">Emergency Savings</span>
+                  <span class="font-label text-label-md text-light-secondary tabular-nums whitespace-nowrap">45%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full bg-emerald-green rounded-full w-[45%]"></div>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹4,500 of ₹10,000 • ₹220/wk</span>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface whitespace-nowrap">Semester 6 Books</span>
+                  <span class="font-label text-label-md text-light-secondary tabular-nums whitespace-nowrap">75%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+                  <div class="h-full bg-emerald-green rounded-full w-[75%]"></div>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹1,500 of ₹2,000 • ₹500 left</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Spending Alerts Preview -->
+          <article class="lg:col-span-4 bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Spending Alerts</h2>
+              <a href="../smart-spending-alerts/SmartSpendingAlerts.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">All (3)</a>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-3.5 rounded-md bg-light-error-container text-light-on-error-container flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0">error</span>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-label text-label-md">Shopping over budget</span>
+                  <span class="font-body text-body-sm tabular-nums">₹650 spent vs ₹600 limit (+₹50)</span>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-warning-container text-on-warning-container flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0">warning</span>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-label text-label-md">Food at 80% limit</span>
+                  <span class="font-body text-body-sm tabular-nums">₹1,200 of ₹1,500 used (₹300 left)</span>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-md bg-success-container text-on-success-container flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0">check_circle</span>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-label text-label-md">Transport on track</span>
+                  <span class="font-body text-body-sm tabular-nums">₹480 of ₹700 used • ₹220 buffer</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Recent Transactions Table -->
+        <section class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Recent Transactions</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Latest 4 of 18 transactions this month</p>
+            </div>
+            <a href="../expense-tracker/ExpenseTracker.html" class="font-label text-label-md text-light-primary hover:underline shrink-0">View all expenses</a>
+          </div>
+
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="bg-light-surface rounded-md border border-light-outline-variant overflow-x-auto shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)]">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant bg-light-surface-container-low">
+                  <th scope="col" class="py-3 px-3 sm:px-4 font-label text-label-md text-light-on-surface-variant">Transaction</th>
+                  <th scope="col" class="py-3 px-3 sm:px-4 font-label text-label-md text-light-on-surface-variant">Category</th>
+                  <th scope="col" class="hidden sm:table-cell py-3 px-4 font-label text-label-md text-light-on-surface-variant">Date &amp; Method</th>
+                  <th scope="col" class="py-3 px-3 sm:px-4 font-label text-label-md text-light-on-surface-variant text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant">
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3.5 px-3 sm:px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-9 h-9 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">restaurant</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span class="font-label text-label-md text-light-on-surface">Campus Canteen Lunch</span>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Hostel Mess • 1:15 PM</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 sm:px-4"><span class="px-2.5 py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md">Food</span></td>
+                  <td class="hidden sm:table-cell py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant tabular-nums">07 Dec • UPI</td>
+                  <td class="py-3.5 px-3 sm:px-4 font-label text-label-lg text-light-on-surface text-right tabular-nums whitespace-nowrap">-₹120</td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3.5 px-3 sm:px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-9 h-9 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">directions_subway</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span class="font-label text-label-md text-light-on-surface">Metro Smart Card Recharge</span>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">DMRC App • 9:40 AM</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 sm:px-4"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">Transport</span></td>
+                  <td class="hidden sm:table-cell py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant tabular-nums">06 Dec • UPI</td>
+                  <td class="py-3.5 px-3 sm:px-4 font-label text-label-lg text-light-on-surface text-right tabular-nums whitespace-nowrap">-₹200</td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3.5 px-3 sm:px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-9 h-9 rounded-md bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">menu_book</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span class="font-label text-label-md text-light-on-surface">Data Structures Reference Book</span>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Campus Bookstore • 4:20 PM</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 sm:px-4"><span class="px-2.5 py-0.5 rounded-full bg-light-tertiary-container text-light-on-tertiary-container font-label text-label-md">Education</span></td>
+                  <td class="hidden sm:table-cell py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant tabular-nums">05 Dec • Debit</td>
+                  <td class="py-3.5 px-3 sm:px-4 font-label text-label-lg text-light-on-surface text-right tabular-nums whitespace-nowrap">-₹420</td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3.5 px-3 sm:px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-9 h-9 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
+                      </span>
+                      <div class="flex flex-col">
+                        <span class="font-label text-label-md text-light-on-surface">Winter Hoodie</span>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Myntra • 8:05 PM</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 sm:px-4"><span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Shopping</span></td>
+                  <td class="hidden sm:table-cell py-3.5 px-4 font-body text-body-sm text-light-on-surface-variant tabular-nums">04 Dec • UPI</td>
+                  <td class="py-3.5 px-3 sm:px-4 font-label text-label-lg text-light-on-surface text-right tabular-nums whitespace-nowrap">-₹650</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav aria-label="Mobile Navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-light-surface/95 backdrop-blur border-t border-light-outline-variant px-2 py-1.5 flex items-center justify-around shadow-[0_-2px_10px_rgba(20,43,79,0.06)]">
+    <a href="../main-dashboard/MainDashboard.html" aria-current="page" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">dashboard</span>
+      <span>Home</span>
+    </a>
+    <a href="../expense-tracker/ExpenseTracker.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+      <span>Expenses</span>
+    </a>
+    <a href="../budget-planner/BudgetPlanner.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">pie_chart</span>
+      <span>Budgets</span>
+    </a>
+    <a href="../ai-financial-assistant/AIFinancialAssistant.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+      <span>AI Chat</span>
+    </a>
+    <button type="button" onclick="toggleSidebar()" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">menu</span>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <script>
+    function toggleSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+  </script>
+
+
+</body></html>

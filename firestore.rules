@@ -1,0 +1,408 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Only allow real Email/Password ('password') and Google ('google.com') accounts; block anonymous auth
+    function isRegisteredAccount() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider in ['password', 'google.com'];
+    }
+
+    function isOwner(userId) {
+      return isRegisteredAccount() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasParentProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function hasParentProfileAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in ['Food', 'Transport', 'Education', 'Shopping', 'Entertainment', 'Healthcare', 'Others'];
+    }
+
+    function isValidPaymentMethod(val) {
+      return val is string && val in ['UPI', 'Debit', 'Cash', 'Card'];
+    }
+
+    function isValidCategoryLimit(val) {
+      return val is number && val >= 0 && val <= 10000000;
+    }
+
+    function expectedBudgetId(year, month) {
+      return string(year) + '-' + (month < 10 ? '0' : '') + string(month);
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'program',
+        'monthlyAllowance',
+        'monthlySavings',
+        'alertsMarkedRead',
+        'seededDemo',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'program',
+        'monthlyAllowance',
+        'monthlySavings',
+        'alertsMarkedRead',
+        'seededDemo',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.email == request.auth.token.email
+      && data.program is string && data.program.size() >= 1 && data.program.size() <= 60
+      && data.monthlyAllowance is number && data.monthlyAllowance >= 0 && data.monthlyAllowance <= 10000000
+      && data.monthlySavings is number && data.monthlySavings >= 0 && data.monthlySavings <= 10000000
+      && data.alertsMarkedRead is bool
+      && data.seededDemo is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Expense
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'description',
+        'category',
+        'amount',
+        'date',
+        'paymentMethod',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'description',
+        'category',
+        'amount',
+        'date',
+        'paymentMethod',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && data.description is string && data.description.size() <= 300
+      && isValidCategory(data.category)
+      && data.amount is number && data.amount > 0 && data.amount <= 10000000
+      && isValidDateString(data.date)
+      && isValidPaymentMethod(data.paymentMethod)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Monthly Budget (deterministic ID YYYY-MM prevents duplicates; requires positive allocation)
+    function isValidCategoryBudgetsMap(cb, totalBudget) {
+      return cb is map
+        && cb.keys().hasAll([
+          'Food',
+          'Transport',
+          'Education',
+          'Shopping',
+          'Entertainment',
+          'Healthcare',
+          'Others'
+        ])
+        && cb.keys().hasOnly([
+          'Food',
+          'Transport',
+          'Education',
+          'Shopping',
+          'Entertainment',
+          'Healthcare',
+          'Others'
+        ])
+        && isValidCategoryLimit(cb.Food)
+        && isValidCategoryLimit(cb.Transport)
+        && isValidCategoryLimit(cb.Education)
+        && isValidCategoryLimit(cb.Shopping)
+        && isValidCategoryLimit(cb.Entertainment)
+        && isValidCategoryLimit(cb.Healthcare)
+        && isValidCategoryLimit(cb.Others)
+        && (cb.Food + cb.Transport + cb.Education + cb.Shopping + cb.Entertainment + cb.Healthcare + cb.Others) > 0
+        && (cb.Food + cb.Transport + cb.Education + cb.Shopping + cb.Entertainment + cb.Healthcare + cb.Others) <= totalBudget;
+    }
+
+    function isValidBudget(data, budgetId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'month',
+        'year',
+        'totalBudget',
+        'categoryBudgets',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'month',
+        'year',
+        'totalBudget',
+        'categoryBudgets',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.month is int && data.month >= 1 && data.month <= 12
+      && data.year is int && data.year >= 2000 && data.year <= 2100
+      && budgetId == expectedBudgetId(data.year, data.month)
+      && data.totalBudget is number && data.totalBudget > 0 && data.totalBudget <= 10000000
+      && isValidCategoryBudgetsMap(data.categoryBudgets, data.totalBudget)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SavingsGoal
+    function isValidSavingsGoal(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'name',
+        'targetAmount',
+        'savedAmount',
+        'targetDate',
+        'icon',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'name',
+        'targetAmount',
+        'savedAmount',
+        'targetDate',
+        'icon',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && data.targetAmount is number && data.targetAmount > 0 && data.targetAmount <= 100000000
+      && data.savedAmount is number && data.savedAmount >= 0 && data.savedAmount <= 100000000
+      && isValidDateString(data.targetDate)
+      && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ChatMessage
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'role',
+        'content',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'role',
+        'content',
+        'createdAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.role is string && data.role in ['user', 'assistant']
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+      && data.createdAt is timestamp;
+    }
+
+    // User profile (PII strictly owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'program', 'monthlyAllowance', 'monthlySavings', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['alertsMarkedRead', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['seededDemo', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['monthlySavings', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Expenses
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && isOwner(userId) && hasParentProfile(userId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid && hasParentProfile(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (hasParentProfile(userId) || hasParentProfileAfter(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'merchant', 'category', 'amount', 'date', 'paymentMethod', 'updatedAt'])
+          && hasParentProfile(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(expenseId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+
+      // Subcollection: Monthly Budgets
+      match /budgets/{budgetId} {
+        allow get: if isValidId(userId) && isValidId(budgetId) && isOwner(userId) && hasParentProfile(userId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid && hasParentProfile(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(budgetId)
+          && isValidBudget(incoming(), budgetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (hasParentProfile(userId) || hasParentProfileAfter(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(budgetId)
+          && isValidBudget(incoming(), budgetId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().month == existing().month
+          && incoming().year == existing().year
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['totalBudget', 'categoryBudgets', 'updatedAt'])
+          && hasParentProfile(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(budgetId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+
+      // Subcollection: Savings Goals
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId) && hasParentProfile(userId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid && hasParentProfile(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidSavingsGoal(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (hasParentProfile(userId) || hasParentProfileAfter(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidSavingsGoal(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['savedAmount', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'savedAmount', 'targetDate', 'icon', 'updatedAt'])
+          )
+          && hasParentProfile(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+
+      // Subcollection: Chat Messages
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId) && hasParentProfile(userId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid && hasParentProfile(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && (hasParentProfile(userId) || hasParentProfileAfter(userId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+    }
+  }
+}

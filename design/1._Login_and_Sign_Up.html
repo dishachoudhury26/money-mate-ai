@@ -1,0 +1,323 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login &amp; Sign Up — MoneyMate AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d75255405316cac5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#142B4F',
+        'emerald-green': '#16A36A',
+        'success': '#006D44',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7F0',
+        'on-success-container': '#003921',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142B4F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EBF0F7',
+        'light-on-primary-container': '#142B4F',
+        'light-secondary': '#006D44',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E6F7F0',
+        'light-on-secondary-container': '#005232',
+        'light-tertiary': '#32476C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#ECF0FF',
+        'light-on-tertiary-container': '#1A3054',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#141B29',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F7FA',
+        'light-surface-container': '#EEF2F6',
+        'light-surface-container-high': '#E6EBF2',
+        'light-surface-container-highest': '#DCE3EC',
+        'light-on-surface': '#141B29',
+        'light-surface-variant': '#E6EBF2',
+        'light-on-surface-variant': '#4B5565',
+        'light-outline': '#737D8C',
+        'light-outline-variant': '#DCE3EC',
+        'light-inverse-surface': '#142B4F',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#B2C7F3',
+        'light-shadow': '#142B4F',
+        'light-scrim': '#0B1628',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+
+    <!-- Left Brand Panel (Desktop) -->
+    <section class="hidden lg:flex lg:col-span-5 bg-light-primary text-light-on-primary p-12 flex-col justify-between relative overflow-hidden">
+      <div class="flex items-center gap-gutter-sm relative z-10">
+        <div class="w-10 h-10 rounded-md bg-emerald-green flex items-center justify-center text-light-on-primary shadow-sm">
+          <span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-headline text-headline-sm text-light-on-primary leading-tight" data-design-text-token="headline-sm">MoneyMate AI</span>
+          <span class="font-label text-label-md text-light-inverse-primary">Student Finance</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-lg max-w-md relative z-10">
+        <span class="inline-flex w-fit items-center gap-gutter-xs px-3 py-1 rounded-full bg-light-tertiary text-light-on-tertiary font-label text-label-md border border-light-inverse-primary/20" data-design-text-token="label-md">
+          <span class="w-2 h-2 rounded-full bg-emerald-green"></span>
+          Built for College Students
+        </span>
+        <h1 class="font-display text-display-lg text-light-on-primary text-balance tracking-tight" data-design-text-token="display-lg">
+          Your Money. Your Choices. Your Smarter Future.
+        </h1>
+        <p class="font-body text-body-lg text-light-inverse-primary text-pretty leading-relaxed" data-design-text-token="body-lg">
+          Track every rupee of your monthly allowance, stay ahead of campus spending, and ask AI before you buy.
+        </p>
+
+        <div class="grid grid-cols-2 gap-gutter-md pt-6 border-t border-light-tertiary">
+          <div class="p-4 rounded-md bg-light-tertiary/50 flex flex-col gap-gutter-xs">
+            <span class="font-headline text-headline-md text-light-on-primary tabular-nums" data-design-text-token="headline-md">₹5,000</span>
+            <span class="font-body text-body-sm text-light-inverse-primary" data-design-text-token="body-sm">Avg. monthly allowance managed</span>
+          </div>
+          <div class="p-4 rounded-md bg-light-tertiary/50 flex flex-col gap-gutter-xs">
+            <span class="font-headline text-headline-md text-success-container tabular-nums" data-design-text-token="headline-md">+22%</span>
+            <span class="font-body text-body-sm text-light-inverse-primary" data-design-text-token="body-sm">More saved each semester</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-4 border-t border-light-tertiary relative z-10">
+        <p class="font-body text-body-sm text-light-inverse-primary" data-design-text-token="body-sm">
+          Trusted across 120+ Indian campuses
+        </p>
+        <span class="font-mono text-mono-sm text-success-container">256-bit TLS</span>
+      </div>
+    </section>
+
+    <!-- Right Authentication Panel -->
+    <main class="lg:col-span-7 flex flex-col items-center justify-center p-6 sm:p-10 bg-light-background">
+      <div class="w-full max-w-md flex flex-col gap-gutter-lg">
+
+        <!-- Mobile Brand Header -->
+        <div class="flex lg:hidden items-center justify-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+            <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+          </div>
+          <span class="font-headline text-headline-sm text-light-primary" data-design-text-token="headline-sm">MoneyMate AI</span>
+        </div>
+
+        <!-- Auth Card -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface rounded-md border border-light-outline-variant p-6 sm:p-8 shadow-[0_1px_3px_rgba(20,43,79,0.06),0_4px_12px_rgba(20,43,79,0.03)] flex flex-col gap-gutter-lg">
+          <!-- Mode Switcher -->
+          <div class="grid grid-cols-2 p-1 rounded bg-light-surface-container-low border border-light-outline-variant" role="tablist" aria-label="Authentication mode">
+            <button id="tab-login" type="button" role="tab" aria-selected="true" onclick="switchAuthMode(&#39;login&#39;)" class="py-2 px-3 rounded-sm bg-light-surface text-light-primary font-label text-label-lg shadow-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="whitespace-nowrap">Sign In</span>
+            </button>
+            <button id="tab-signup" type="button" role="tab" aria-selected="false" onclick="switchAuthMode(&#39;signup&#39;)" class="min-h-[44px] py-2 px-3 rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="whitespace-nowrap">Create Account</span>
+            </button>
+          </div>
+
+          <header class="flex flex-col gap-gutter-xs">
+            <h2 id="auth-heading" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+              Welcome back
+            </h2>
+            <p id="auth-subheading" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+              Sign in to check your December allowance and AI insights.
+            </p>
+          </header>
+
+          <!-- Google Sign-In -->
+          <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" onclick="window.location.href=&#39;../main-dashboard/MainDashboard.html&#39;" class="w-full inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded bg-light-surface text-light-primary border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"></path>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"></path>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"></path>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Continue with Google</span>
+          </button>
+
+          <div class="relative flex items-center justify-center">
+            <div class="w-full border-t border-light-outline-variant"></div>
+            <span class="px-3 bg-light-surface font-body text-body-sm text-light-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">or with email</span>
+          </div>
+
+          <!-- Form -->
+          <form class="flex flex-col gap-gutter-md" onsubmit="event.preventDefault(); window.location.href=&#39;../main-dashboard/MainDashboard.html&#39;;">
+            <!-- Full Name (Create Account only) -->
+            <label id="field-fullname" data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="hidden flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Full name</span>
+              <input type="text" placeholder="Aarav Sharma" class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+
+            <!-- Email -->
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email address</span>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-light-on-surface-variant pointer-events-none flex items-center" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[18px]">mail</span>
+                </span>
+                <input type="email" value="aarav.sharma@iitb.ac.in" placeholder="you@university.edu.in" inputmode="email" required class="w-full pl-10 pr-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+              </div>
+            </label>
+
+            <!-- Password -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <label for="password-input" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Password</label>
+                <a id="forgot-link" href="#forgot-password" class="font-label text-label-md text-light-primary hover:text-light-secondary transition-colors duration-state-change" data-design-text-token="label-md">
+                  Forgot password?
+                </a>
+              </div>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-light-on-surface-variant pointer-events-none flex items-center" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[18px]">lock</span>
+                </span>
+                <input id="password-input" type="password" value="student2026" placeholder="Enter your password" required class="w-full pl-10 pr-10 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+                <button type="button" aria-label="Toggle password visibility" onclick="togglePassword()" class="absolute right-3 text-light-on-surface-variant hover:text-light-on-surface flex items-center">
+                  <span id="password-eye" class="material-symbols-outlined text-[18px]">visibility</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Monthly Allowance (Create Account only) -->
+            <label id="field-allowance" data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="hidden flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Monthly allowance (₹)</span>
+              <input type="number" placeholder="5000" class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md tabular-nums placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+
+            <button id="submit-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full mt-2 inline-flex items-center justify-center gap-gutter-sm px-5 py-3 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change shadow-sm">
+              <span id="submit-label" data-design-text-token="label-lg">Sign In to MoneyMate AI</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          </form>
+
+          <footer class="text-center pt-2 border-t border-light-outline-variant">
+            <p id="auth-footer-text" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+              New to MoneyMate AI?
+              <button type="button" onclick="switchAuthMode(&#39;signup&#39;)" class="font-label text-label-md text-light-primary hover:underline ml-1">Create an account</button>
+            </p>
+          </footer>
+        </article>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function switchAuthMode(mode) {
+      const isSignup = mode === 'signup';
+      document.getElementById('field-fullname').classList.toggle('hidden', !isSignup);
+      document.getElementById('field-fullname').classList.toggle('flex', isSignup);
+      document.getElementById('field-allowance').classList.toggle('hidden', !isSignup);
+      document.getElementById('field-allowance').classList.toggle('flex', isSignup);
+      document.getElementById('forgot-link').classList.toggle('hidden', isSignup);
+
+      document.getElementById('auth-heading').textContent = isSignup ? 'Create your student account' : 'Welcome back';
+      document.getElementById('auth-subheading').textContent = isSignup
+        ? 'Set up your monthly allowance in under 60 seconds.'
+        : 'Sign in to check your December allowance and AI insights.';
+      document.getElementById('submit-label').textContent = isSignup ? 'Create Free Account' : 'Sign In to MoneyMate AI';
+
+      const tabLogin = document.getElementById('tab-login');
+      const tabSignup = document.getElementById('tab-signup');
+      if (isSignup) {
+        tabSignup.className = 'py-2 px-3 rounded-sm bg-light-surface text-light-primary font-label text-label-lg shadow-sm transition-colors duration-state-change';
+        tabLogin.className = 'py-2 px-3 rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface transition-colors duration-state-change';
+        document.getElementById('auth-footer-text').innerHTML = 'Already have an account? <button type="button" onclick="switchAuthMode(\'login\')" class="font-label text-label-md text-light-primary hover:underline ml-1">Sign in</button>';
+      } else {
+        tabLogin.className = 'py-2 px-3 rounded-sm bg-light-surface text-light-primary font-label text-label-lg shadow-sm transition-colors duration-state-change';
+        tabSignup.className = 'py-2 px-3 rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface transition-colors duration-state-change';
+        document.getElementById('auth-footer-text').innerHTML = 'New to MoneyMate AI? <button type="button" onclick="switchAuthMode(\'signup\')" class="font-label text-label-md text-light-primary hover:underline ml-1">Create an account</button>';
+      }
+    }
+
+    function togglePassword() {
+      const input = document.getElementById('password-input');
+      const eye = document.getElementById('password-eye');
+      if (input.type === 'password') {
+        input.type = 'text';
+        eye.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        eye.textContent = 'visibility';
+      }
+    }
+  </script>
+
+
+</body></html>

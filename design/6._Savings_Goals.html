@@ -1,0 +1,504 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Savings Goals — MoneyMate AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="d75255405316cac5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#142B4F',
+        'emerald-green': '#16A36A',
+        'success': '#006D44',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F7F0',
+        'on-success-container': '#003921',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142B4F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EBF0F7',
+        'light-on-primary-container': '#142B4F',
+        'light-secondary': '#006D44',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E6F7F0',
+        'light-on-secondary-container': '#005232',
+        'light-tertiary': '#32476C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#ECF0FF',
+        'light-on-tertiary-container': '#1A3054',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F5F7FA',
+        'light-on-background': '#141B29',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F7FA',
+        'light-surface-container': '#EEF2F6',
+        'light-surface-container-high': '#E6EBF2',
+        'light-surface-container-highest': '#DCE3EC',
+        'light-on-surface': '#141B29',
+        'light-surface-variant': '#E6EBF2',
+        'light-on-surface-variant': '#4B5565',
+        'light-outline': '#737D8C',
+        'light-outline-variant': '#DCE3EC',
+        'light-inverse-surface': '#142B4F',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#B2C7F3',
+        'light-shadow': '#142B4F',
+        'light-scrim': '#0B1628',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-screen flex bg-light-background">
+
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-light-scrim/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Persistent Left Sidebar -->
+    <aside id="app-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 min-h-screen bg-light-surface border-r border-light-outline-variant flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter">
+      <div class="flex flex-col">
+        <div class="h-16 px-5 flex items-center justify-between border-b border-light-outline-variant">
+          <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-gutter-sm">
+            <div class="w-8 h-8 rounded bg-light-primary flex items-center justify-center text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-md text-light-primary leading-tight">MoneyMate AI</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant">Student Finance</span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleSidebar()" aria-label="Close navigation menu" class="lg:hidden p-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <nav class="p-4 flex flex-col gap-gutter-md" aria-label="Primary Navigation">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Overview</span>
+            <a href="../main-dashboard/MainDashboard.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">dashboard</span>
+              <span>Dashboard</span>
+            </a>
+            <a href="../expense-tracker/ExpenseTracker.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+              <span>Expenses</span>
+            </a>
+            <a href="../budget-planner/BudgetPlanner.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">pie_chart</span>
+              <span>Budgets</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Intelligence</span>
+            <a href="../ai-financial-assistant/AIFinancialAssistant.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+              <span>AI Assistant</span>
+            </a>
+            <a href="../savings-goals/SavingsGoals.html" aria-current="page" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-[0_2px_6px_rgba(20,43,79,0.18)] whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">savings</span>
+              <span>Savings Goals</span>
+            </a>
+            <a href="../smart-spending-alerts/SmartSpendingAlerts.html" class="flex items-center justify-between px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px]">notifications_active</span>
+                <span>Spending Alerts</span>
+              </span>
+              <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-error text-light-on-error font-label text-label-md tabular-nums">3</span>
+            </a>
+            <a href="../smart-purchase-advisor/SmartPurchaseAdvisor.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
+              <span>Purchase Advisor</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="px-3 font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Account</span>
+            <a href="#settings" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[20px]">settings</span>
+              <span>Settings</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-light-outline-variant">
+        <div class="p-4 rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-primary">Allowance Health</span>
+            <span class="font-label text-label-md text-light-secondary tabular-nums">₹2,000 left</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+            <div class="h-full bg-emerald-green rounded-full w-[40%]"></div>
+          </div>
+          <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">40% remaining • 24 days left</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Sticky Top Navigation Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-light-surface border-b border-light-outline-variant px-4 sm:px-6 flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" onclick="toggleSidebar()" aria-label="Open navigation menu" class="lg:hidden p-2 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+          <div class="hidden sm:flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface">
+            <span class="material-symbols-outlined text-[16px] text-light-primary">calendar_today</span>
+            <span class="font-label text-label-md">December 2026</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+          <a href="../smart-spending-alerts/SmartSpendingAlerts.html" aria-label="Notifications (3 unread)" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface text-light-on-surface-variant border border-light-outline-variant hover:bg-light-surface-container-low hover:text-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-light-error text-light-on-error font-label text-label-sm flex items-center justify-center tabular-nums">3</span>
+          </a>
+
+          <div class="flex items-center gap-gutter-sm pl-2 border-l border-light-outline-variant">
+            <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary font-label text-label-md flex items-center justify-center">AS</div>
+            <div class="hidden md:flex flex-col">
+              <span class="font-label text-label-md text-light-on-surface">Aarav Sharma</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant">B.Tech • Sem 5</span>
+            </div>
+            <button type="button" aria-label="Account menu" class="p-1 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]">expand_more</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-lg text-light-on-surface tracking-tight" data-design-text-token="headline-lg">Savings Goals</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Turn small weekly contributions into big student milestones.</p>
+          </div>
+          <button type="button" onclick="document.getElementById(&#39;goal-name&#39;).focus()" class="inline-flex items-center justify-center gap-gutter-xs px-5 py-2.5 rounded-md bg-light-secondary text-light-on-secondary font-label text-label-lg hover:bg-emerald-green transition-colors duration-state-change shadow-sm shrink-0">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            <span>Create Savings Goal</span>
+          </button>
+        </div>
+
+        <!-- 3-Metric Summary Strip -->
+        <section aria-label="Savings Summary" class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <article class="bg-light-surface rounded-md border border-light-outline-variant p-4 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex items-center justify-between">
+            <div>
+              <span class="font-label text-label-md text-light-on-surface-variant">Total Saved</span>
+              <p class="font-headline text-headline-md text-light-secondary tabular-nums">₹26,300</p>
+            </div>
+            <span class="w-9 h-9 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">savings</span>
+            </span>
+          </article>
+          <article class="bg-light-surface rounded-md border border-light-outline-variant p-4 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex items-center justify-between">
+            <div>
+              <span class="font-label text-label-md text-light-on-surface-variant">Active Goals</span>
+              <p class="font-headline text-headline-md text-light-on-surface tabular-nums">4</p>
+            </div>
+            <span class="w-9 h-9 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">flag</span>
+            </span>
+          </article>
+          <article class="bg-light-surface rounded-md border border-light-outline-variant p-4 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex items-center justify-between">
+            <div>
+              <span class="font-label text-label-md text-light-on-surface-variant">Combined Target</span>
+              <p class="font-headline text-headline-md text-light-on-surface tabular-nums">₹80,000</p>
+            </div>
+            <span class="w-9 h-9 rounded-md bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]">track_changes</span>
+            </span>
+          </article>
+        </section>
+
+        <!-- Create New Goal Form -->
+        <section class="bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)]">
+          <h2 class="font-headline text-headline-sm text-light-on-surface mb-4">Create a New Goal</h2>
+          <form onsubmit="event.preventDefault(); this.reset();" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-gutter-md items-end">
+            <label class="lg:col-span-3 flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Goal name</span>
+              <input id="goal-name" type="text" placeholder="e.g., Semester Abroad Fund" required class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+            <label class="lg:col-span-3 flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Target amount (₹)</span>
+              <input type="number" min="100" placeholder="15000" required class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+            <label class="lg:col-span-2 flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Current saved (₹)</span>
+              <input type="number" min="0" placeholder="1000" required class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+            <label class="lg:col-span-2 flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-md text-light-on-surface">Target date</span>
+              <input type="date" value="2027-06-30" required class="w-full px-3.5 py-2.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface font-body text-body-md tabular-nums focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            </label>
+            <div class="lg:col-span-2">
+              <button type="submit" class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-tertiary transition-colors duration-state-change shadow-sm">
+                Save Goal
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 4 Savings Goals Grid -->
+        <section aria-label="Active Savings Goals" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+
+          <!-- Emergency Savings -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-11 h-11 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[22px]">shield</span>
+                </span>
+                <div>
+                  <h3 class="font-title text-title-md text-light-on-surface">Emergency Savings</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Target date: 31 May 2027</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md tabular-nums">45%</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-emerald-green rounded-full w-[45%]"></div>
+              </div>
+              <div class="flex items-center justify-between font-body text-body-md tabular-nums">
+                <span class="text-light-on-surface font-semibold">₹4,500 saved</span>
+                <span class="text-light-on-surface-variant">of ₹10,000</span>
+              </div>
+              <p class="font-body text-body-sm text-light-secondary bg-success-container/60 px-3 py-2 rounded text-balance">
+                Weekly suggestion: Save <strong class="font-semibold tabular-nums">₹220/week</strong> to reach your goal on time.
+              </p>
+            </div>
+
+            <footer class="pt-3 border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹5,500 left</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-tertiary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px]">add</span> Add Contribution
+              </button>
+            </footer>
+          </article>
+
+          <!-- Laptop -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_2px_rgba(20,43,79,0.04),0_6px_16px_rgba(20,43,79,0.04)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-11 h-11 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[22px]">laptop_mac</span>
+                </span>
+                <div>
+                  <h3 class="font-title text-title-md text-light-on-surface">Laptop</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Target date: 15 Aug 2027</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums">28%</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-[28%]"></div>
+              </div>
+              <div class="flex items-center justify-between font-body text-body-md tabular-nums">
+                <span class="text-light-on-surface font-semibold">₹14,000 saved</span>
+                <span class="text-light-on-surface-variant">of ₹50,000</span>
+              </div>
+              <p class="font-body text-body-sm text-light-primary bg-light-primary-container/60 px-3 py-2 rounded text-balance">
+                Weekly suggestion: Save <strong class="font-semibold tabular-nums">₹1,000/week</strong> (plus internship stipend).
+              </p>
+            </div>
+
+            <footer class="pt-3 border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹36,000 left</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-tertiary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px]">add</span> Add Contribution
+              </button>
+            </footer>
+          </article>
+
+          <!-- Smartphone -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_3px_rgba(20,43,79,0.06)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-11 h-11 rounded bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[22px]">smartphone</span>
+                </span>
+                <div>
+                  <h3 class="font-title text-title-md text-light-on-surface">Smartphone</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Target date: 01 Apr 2027</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-md tabular-nums">35%</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-[35%]"></div>
+              </div>
+              <div class="flex items-center justify-between font-body text-body-md tabular-nums">
+                <span class="text-light-on-surface font-semibold">₹6,300 saved</span>
+                <span class="text-light-on-surface-variant">of ₹18,000</span>
+              </div>
+              <p class="font-body text-body-sm text-light-primary bg-light-primary-container/60 px-3 py-2 rounded">
+                Weekly suggestion: Save <strong class="font-semibold tabular-nums">₹680/week</strong> to upgrade in April.
+              </p>
+            </div>
+
+            <footer class="pt-3 border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹11,700 left</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-tertiary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px]">add</span> Add Contribution
+              </button>
+            </footer>
+          </article>
+
+          <!-- Books -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="h-full bg-light-surface rounded-md border border-light-outline-variant p-6 shadow-[0_1px_3px_rgba(20,43,79,0.06)] flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-11 h-11 rounded bg-success-container text-on-success-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[22px]">menu_book</span>
+                </span>
+                <div>
+                  <h3 class="font-title text-title-md text-light-on-surface">Semester 6 Books</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Target date: 10 Jan 2027</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-md tabular-nums">75%</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div class="h-full bg-emerald-green rounded-full w-[75%]"></div>
+              </div>
+              <div class="flex items-center justify-between font-body text-body-md tabular-nums">
+                <span class="text-light-on-surface font-semibold">₹1,500 saved</span>
+                <span class="text-light-on-surface-variant">of ₹2,000</span>
+              </div>
+              <p class="font-body text-body-sm text-light-secondary bg-success-container/60 px-3 py-2 rounded">
+                Weekly suggestion: Save <strong class="font-semibold tabular-nums">₹125/week</strong> — almost there!
+              </p>
+            </div>
+
+            <footer class="pt-3 border-t border-light-outline-variant flex items-center justify-between">
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">₹500 left</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-tertiary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px]">add</span> Add Contribution
+              </button>
+            </footer>
+          </article>
+
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav aria-label="Mobile Navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-light-surface/95 backdrop-blur border-t border-light-outline-variant px-2 py-1.5 flex items-center justify-around shadow-[0_-2px_10px_rgba(20,43,79,0.06)]">
+    <a href="../main-dashboard/MainDashboard.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">dashboard</span>
+      <span>Home</span>
+    </a>
+    <a href="../expense-tracker/ExpenseTracker.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+      <span>Expenses</span>
+    </a>
+    <a href="../budget-planner/BudgetPlanner.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">pie_chart</span>
+      <span>Budgets</span>
+    </a>
+    <a href="../ai-financial-assistant/AIFinancialAssistant.html" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-on-surface-variant hover:text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+      <span>AI Chat</span>
+    </a>
+    <button type="button" onclick="toggleSidebar()" class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded text-light-primary font-label text-label-sm">
+      <span class="material-symbols-outlined text-[20px]">menu</span>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <script>
+    function toggleSidebar() {
+      document.getElementById('app-sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+  </script>
+
+
+</body></html>
