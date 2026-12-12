@@ -30,6 +30,12 @@ export type PageId =
   | 'alerts'
   | 'advisor';
 
+export interface AuthUser {
+  uid: string;
+  email: string;
+  displayName: string;
+}
+
 export interface UserProfile {
   uid: string;
   displayName: string;
@@ -120,7 +126,7 @@ export interface FinancialSnapshot {
   recentExpenses: Array<{ description: string; category: string; amount: number; date: string }>;
 }
 
-// Validation limits synchronized verbatim with firebase-blueprint.json
+// Validation limits synchronized with Supabase PostgreSQL constraints
 export const SCHEMA_LIMITS = {
   DISPLAY_NAME_MAX: 80,
   EMAIL_MAX: 160,

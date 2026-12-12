@@ -4,8 +4,10 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createClient, type SupabaseClient, type User as SupabaseUser } from '@supabase/supabase-js';
 import {
   GoogleGenAI,
+  ThinkingLevel,
   Type,
   type GenerateContentParameters,
   type GenerateContentResponse,
@@ -15,111 +17,141 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-3.8-flash';
+const MODEL_NAME = 'gemini-4-hydrogen';
 const FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
 
-const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
-const firebaseConfigRaw = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
-  projectId: string;
-};
-const FIREBASE_PROJECT_ID = firebaseConfigRaw.projectId;
-const FIREBASE_CERTS_URL =
-  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+const EXPENSE_CATEGORIES = [
+  'Food',
+  'Transport',
+  'Education',
+  'Shopping',
+  'Entertainment',
+  'Healthcare',
+  'Others',
+] as const;
+type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
-let cachedCerts: Record<string, string> = {};
-let certsExpiresAt = 0;
+const PAYMENT_METHODS = ['UPI', 'Debit', 'Cash', 'Card'] as const;
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-async function getFirebasePublicCerts(forceRefresh = false): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (!forceRefresh && Object.keys(cachedCerts).length > 0 && now < certsExpiresAt) {
-    return cachedCerts;
-  }
-  const resp = await fetch(FIREBASE_CERTS_URL);
-  if (!resp.ok) {
-    throw new Error('Failed to fetch Firebase public certificates.');
-  }
-  const cacheControl = resp.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
-  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
-  cachedCerts = (await resp.json()) as Record<string, string>;
-  certsExpiresAt = now + Math.max(60, maxAgeSec) * 1000;
-  return cachedCerts;
+const LIMITS = {
+  DISPLAY_NAME_MAX: 80,
+  EMAIL_MAX: 160,
+  PROGRAM_MAX: 60,
+  EXPENSE_TITLE_MAX: 120,
+  EXPENSE_DESC_MAX: 300,
+  GOAL_NAME_MAX: 80,
+  ICON_MAX: 40,
+  CHAT_CONTENT_MAX: 4000,
+  MAX_MONEY: 10_000_000,
+  MAX_GOAL_MONEY: 100_000_000,
+} as const;
+
+interface SupabaseConfig {
+  url: string;
+  anonKey: string;
+  serviceRoleKey: string | null;
 }
 
-function decodeBase64UrlJson(segment: string): Record<string, unknown> {
-  if (!/^[A-Za-z0-9_-]+$/.test(segment)) {
-    throw new Error('Malformed token segment');
-  }
-  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
-  const padLen = (4 - (normalized.length % 4)) % 4;
-  const padded = normalized + '='.repeat(padLen);
-  const parsed = JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Malformed token payload');
-  }
-  return parsed as Record<string, unknown>;
-}
-
-async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; email?: string }> {
-  const parts = idToken.split('.');
-  if (parts.length !== 3) {
-    throw new Error('Malformed token');
-  }
-  const [headerB64, payloadB64, signatureB64] = parts;
-  const header = decodeBase64UrlJson(headerB64);
-  const payload = decodeBase64UrlJson(payloadB64);
-
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
-    throw new Error('Invalid token header');
-  }
-
-  let certs = await getFirebasePublicCerts(false);
-  let cert = certs[header.kid];
-  if (!cert) {
-    certs = await getFirebasePublicCerts(true);
-    cert = certs[header.kid];
-  }
-  if (!cert) {
-    throw new Error('Unknown signing key');
-  }
-
-  const verifier = crypto.createVerify('RSA-SHA256');
-  verifier.update(`${headerB64}.${payloadB64}`);
-  verifier.end();
-
-  const sigNormalized = signatureB64.replace(/-/g, '+').replace(/_/g, '/');
-  const sigPad = (4 - (sigNormalized.length % 4)) % 4;
-  const sigBuffer = Buffer.from(sigNormalized + '='.repeat(sigPad), 'base64');
-
-  if (!verifier.verify(cert, sigBuffer)) {
-    throw new Error('Invalid token signature');
-  }
-
-  const nowSec = Math.floor(Date.now() / 1000);
-  const expectedIssuer = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
-  const provider = (payload.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider;
+function getSupabaseConfig(): SupabaseConfig | null {
+  const url = (process.env.SUPABASE_URL || '').trim();
+  const anonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim() || null;
 
   if (
-    payload.aud !== FIREBASE_PROJECT_ID ||
-    payload.iss !== expectedIssuer ||
-    typeof payload.sub !== 'string' ||
-    payload.sub.length === 0 ||
-    payload.sub.length > 128 ||
-    typeof payload.exp !== 'number' ||
-    payload.exp <= nowSec ||
-    typeof payload.iat !== 'number' ||
-    payload.iat > nowSec + 300 ||
-    typeof payload.auth_time !== 'number' ||
-    payload.auth_time > nowSec + 300 ||
-    (provider !== 'password' && provider !== 'google.com')
+    !url ||
+    !anonKey ||
+    url.includes('your-project') ||
+    anonKey.includes('your-supabase') ||
+    !/^https?:\/\/.+/i.test(url)
   ) {
-    throw new Error('Invalid token claims');
+    return null;
   }
 
-  return {
-    uid: payload.sub,
-    email: typeof payload.email === 'string' ? payload.email : undefined,
-  };
+  return { url, anonKey, serviceRoleKey };
+}
+
+function createAnonSupabaseClient(cfg: SupabaseConfig): SupabaseClient {
+  return createClient(cfg.url, cfg.anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+function createUserSupabaseClient(cfg: SupabaseConfig, accessToken: string): SupabaseClient {
+  return createClient(cfg.url, cfg.anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
+}
+
+function createAdminSupabaseClient(cfg: SupabaseConfig): SupabaseClient | null {
+  if (!cfg.serviceRoleKey) return null;
+  return createClient(cfg.url, cfg.serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+function requireSupabaseConfigured(res: Response): SupabaseConfig | null {
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    res.status(503).json({
+      error:
+        'Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_ANON_KEY in Settings > Secrets and run supabase_schema.sql in your Supabase SQL Editor.',
+    });
+    return null;
+  }
+  return cfg;
+}
+
+async function requireSupabaseAuth(req: Request, res: Response, next: NextFunction) {
+  const cfg = requireSupabaseConfigured(res);
+  if (!cfg) return;
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Authentication required. Please sign in to use MoneyMate AI.' });
+    return;
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token || token.length > 8192) {
+    res.status(401).json({ error: 'Authentication required. Please sign in to use MoneyMate AI.' });
+    return;
+  }
+
+  try {
+    const anonClient = createAnonSupabaseClient(cfg);
+    const { data, error } = await anonClient.auth.getUser(token);
+    if (error || !data?.user) {
+      res.status(401).json({ error: 'Your session has expired or is invalid. Please sign in again.' });
+      return;
+    }
+
+    res.locals.uid = data.user.id;
+    res.locals.userEmail = data.user.email || '';
+    res.locals.supabaseUser = data.user;
+    res.locals.supabase = createUserSupabaseClient(cfg, token);
+    res.locals.supabaseConfig = cfg;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Your session has expired or is invalid. Please sign in again.' });
+  }
 }
 
 // Per-UID sliding-window rate limiter for AI endpoints (30 requests per 60s)
@@ -144,7 +176,6 @@ function enforceAiRateLimit(req: Request, res: Response, next: NextFunction) {
 
   recent.push(now);
   aiRateBuckets.set(uid, recent);
-  // Prune stale buckets occasionally to bound memory
   if (aiRateBuckets.size > 500) {
     for (const [key, timestamps] of aiRateBuckets.entries()) {
       if (timestamps.every((ts) => ts <= cutoff)) {
@@ -155,28 +186,8 @@ function enforceAiRateLimit(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-async function requireFirebaseAuth(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Authentication required. Please sign in to use MoneyMate AI.' });
-    return;
-  }
-  const token = authHeader.slice(7).trim();
-  if (!token || token.length > 8192) {
-    res.status(401).json({ error: 'Authentication required. Please sign in to use MoneyMate AI.' });
-    return;
-  }
-  try {
-    const verified = await verifyFirebaseIdToken(token);
-    res.locals.uid = verified.uid;
-    next();
-  } catch {
-    res.status(401).json({ error: 'Your session has expired or is invalid. Please sign in again.' });
-  }
-}
-
 function getConfiguredApiKey(): string | null {
-  const raw = (process.env.GEMINI_API_KEY || '').trim();
+  const raw = (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
   if (!raw || raw === 'MY_GEMINI_API_KEY') {
     return null;
   }
@@ -226,7 +237,7 @@ function isQuotaOrHighDemandError(err: unknown): boolean {
   return /RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|quota|429|503/i.test(raw);
 }
 
-const REQUEST_TIMEOUT_MS = 12_000;
+const REQUEST_TIMEOUT_MS = 25_000;
 const PRIMARY_COOLDOWN_MS = 60_000;
 let primaryCooldownUntil = 0;
 
@@ -290,6 +301,8 @@ async function generateContentWithRetry(
         params.model !== FALLBACK_MODEL_NAME &&
         (isQuotaOrHighDemandError(firstErr) ||
           isTransientServerError(firstErr) ||
+          extractErrorStatus(firstErr) === 404 ||
+          /NOT_FOUND/i.test(rawMsg) ||
           rawMsg.includes('timed out'));
 
       if (!shouldFallback) {
@@ -301,9 +314,14 @@ async function generateContentWithRetry(
       }
 
       console.log(
-        `MoneyMate AI routed request to ${FALLBACK_MODEL_NAME} because ${params.model} was temporarily busy.`,
+        `MoneyMate AI routed request to ${FALLBACK_MODEL_NAME} because ${params.model} was temporarily unavailable.`,
       );
     }
+  }
+
+  const fallbackConfig = params.config ? { ...params.config } : undefined;
+  if (fallbackConfig && 'thinkingConfig' in fallbackConfig) {
+    delete fallbackConfig.thinkingConfig;
   }
 
   return await callModelWithBackoff(
@@ -311,6 +329,7 @@ async function generateContentWithRetry(
     {
       ...params,
       model: FALLBACK_MODEL_NAME,
+      config: fallbackConfig,
     },
     2,
   );
@@ -402,7 +421,6 @@ function formatErrorMessage(err: unknown): { status: number; message: string } {
 
 function sanitizeText(value: unknown, maxLen: number, fallback = ''): string {
   if (typeof value !== 'string') return fallback;
-  // Remove ASCII control characters (except spaces) and cap length
   const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maxLen);
   return cleaned || fallback;
 }
@@ -411,6 +429,188 @@ function sanitizeFiniteNumber(value: unknown, fallback = 0, min = -100000000, ma
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, Math.round(n * 100) / 100));
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function isValidIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) {
+    return false;
+  }
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+}
+
+function generateId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+}
+
+function normalizeCategoryBudgets(raw: unknown): Record<ExpenseCategory, number> {
+  const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const result = {} as Record<ExpenseCategory, number>;
+  for (const cat of EXPENSE_CATEGORIES) {
+    const val = Number(source[cat] ?? source[cat.toLowerCase()] ?? 0);
+    result[cat] = Number.isFinite(val) && val >= 0 ? roundCurrency(val) : 0;
+  }
+  return result;
+}
+
+function mapProfileRow(row: Record<string, unknown>) {
+  return {
+    uid: String(row.id),
+    displayName: String(row.display_name || 'Student'),
+    email: String(row.email || ''),
+    program: String(row.program || 'Student'),
+    monthlyAllowance: Number(row.monthly_allowance ?? 0),
+    monthlySavings: Number(row.monthly_savings ?? 0),
+    alertsMarkedRead: Boolean(row.alerts_marked_read),
+    seededDemo: Boolean(row.seeded_demo),
+  };
+}
+
+function mapExpenseRow(row: Record<string, unknown>) {
+  const rawCategory = String(row.category || 'Others') as ExpenseCategory;
+  const rawMethod = String(row.payment_method || 'UPI') as PaymentMethod;
+  const createdMs = row.created_at ? Date.parse(String(row.created_at)) : 0;
+  return {
+    id: String(row.id),
+    ownerId: String(row.user_id),
+    title: String(row.title || 'Expense'),
+    description: String(row.description || ''),
+    category: EXPENSE_CATEGORIES.includes(rawCategory) ? rawCategory : 'Others',
+    amount: Number(row.amount ?? 0),
+    date: String(row.date || ''),
+    paymentMethod: PAYMENT_METHODS.includes(rawMethod) ? rawMethod : 'UPI',
+    createdAtMs: Number.isFinite(createdMs) ? createdMs : 0,
+  };
+}
+
+function mapBudgetRow(row: Record<string, unknown>) {
+  const createdMs = row.created_at ? Date.parse(String(row.created_at)) : 0;
+  const updatedMs = row.updated_at ? Date.parse(String(row.updated_at)) : 0;
+  return {
+    id: String(row.id),
+    ownerId: String(row.user_id),
+    month: Number(row.month),
+    year: Number(row.year),
+    totalBudget: roundCurrency(Number(row.total_budget ?? 0)),
+    categoryBudgets: normalizeCategoryBudgets(row.category_budgets),
+    createdAtMs: Number.isFinite(createdMs) ? createdMs : 0,
+    updatedAtMs: Number.isFinite(updatedMs) ? updatedMs : 0,
+  };
+}
+
+function mapGoalRow(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    ownerId: String(row.user_id),
+    name: String(row.name || ''),
+    targetAmount: Number(row.target_amount ?? 0),
+    savedAmount: Number(row.saved_amount ?? 0),
+    targetDate: String(row.target_date || ''),
+    icon: String(row.icon || 'savings'),
+  };
+}
+
+function mapChatRow(row: Record<string, unknown>) {
+  const createdMs = row.created_at ? Date.parse(String(row.created_at)) : 0;
+  return {
+    id: String(row.id),
+    ownerId: String(row.user_id),
+    role: row.role === 'user' ? ('user' as const) : ('assistant' as const),
+    content: String(row.content || ''),
+    createdAtMs: Number.isFinite(createdMs) ? createdMs : Date.now(),
+  };
+}
+
+function mapSupabaseDbError(error: { code?: string; message?: string } | null): { status: number; message: string } {
+  const msg = error?.message || 'Database request failed.';
+  if (error?.code === '42P01' || /relation .* does not exist/i.test(msg)) {
+    return {
+      status: 500,
+      message: 'Database tables are missing. Please run supabase_schema.sql in your Supabase SQL Editor.',
+    };
+  }
+  if (error?.code === '23505') {
+    return { status: 409, message: 'A duplicate record already exists.' };
+  }
+  if (error?.code === '23514' || error?.code === '22P02') {
+    return { status: 400, message: 'Invalid input format or value out of allowed range.' };
+  }
+  if (error?.code === '42501') {
+    return { status: 403, message: 'Permission denied by Supabase Row Level Security.' };
+  }
+  return { status: 500, message: msg };
+}
+
+async function ensureProfileRow(
+  supabase: SupabaseClient,
+  user: SupabaseUser,
+  overrides?: { displayName?: string; program?: string; monthlyAllowance?: number },
+) {
+  const { data: existing, error: selectErr } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (selectErr) {
+    throw selectErr;
+  }
+
+  if (existing) {
+    return mapProfileRow(existing as Record<string, unknown>);
+  }
+
+  const meta = (user.user_metadata || {}) as Record<string, unknown>;
+  const emailPrefix = (user.email || '').split('@')[0]?.trim() || 'Student';
+  const displayName = sanitizeText(
+    overrides?.displayName ?? meta.display_name ?? emailPrefix,
+    LIMITS.DISPLAY_NAME_MAX,
+    'Student',
+  );
+  const program = sanitizeText(overrides?.program ?? meta.program ?? 'Student', LIMITS.PROGRAM_MAX, 'Student');
+  const monthlyAllowance = sanitizeFiniteNumber(
+    overrides?.monthlyAllowance ?? meta.monthly_allowance ?? 5000,
+    5000,
+    0,
+    LIMITS.MAX_MONEY,
+  );
+  const email = sanitizeText(user.email || '', LIMITS.EMAIL_MAX, `${user.id}@student.local`);
+
+  const { data: inserted, error: insertErr } = await supabase
+    .from('profiles')
+    .insert({
+      id: user.id,
+      display_name: displayName,
+      email,
+      program,
+      monthly_allowance: monthlyAllowance,
+      monthly_savings: 0,
+      alerts_marked_read: false,
+      seeded_demo: false,
+    })
+    .select('*')
+    .single();
+
+  if (insertErr) {
+    // Handle race condition if trigger or concurrent request created it first
+    if (insertErr.code === '23505') {
+      const { data: refetched, error: refetchErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+      if (refetchErr) throw refetchErr;
+      return mapProfileRow(refetched as Record<string, unknown>);
+    }
+    throw insertErr;
+  }
+
+  return mapProfileRow(inserted as Record<string, unknown>);
 }
 
 interface FinancialContextPayload {
@@ -430,24 +630,23 @@ interface FinancialContextPayload {
 
 function buildContextSummary(ctx?: FinancialContextPayload): string {
   if (!ctx || typeof ctx !== 'object') return 'No financial snapshot provided.';
-  const allowance = sanitizeFiniteNumber(ctx.monthlyAllowance, 0, 0, 10000000);
-  const totalBudgetLimit = sanitizeFiniteNumber(ctx.totalBudgetLimit, 0, 0, 10000000);
-  const spent = sanitizeFiniteNumber(ctx.totalExpenses, 0, 0, 10000000);
-  const remaining = sanitizeFiniteNumber(ctx.remainingBalance, allowance - spent, -10000000, 10000000);
-  const savings = sanitizeFiniteNumber(ctx.monthlySavings, 0, 0, 10000000);
+  const allowance = sanitizeFiniteNumber(ctx.monthlyAllowance, 0, 0, LIMITS.MAX_MONEY);
+  const totalBudgetLimit = sanitizeFiniteNumber(ctx.totalBudgetLimit, 0, 0, LIMITS.MAX_MONEY);
+  const spent = sanitizeFiniteNumber(ctx.totalExpenses, 0, 0, LIMITS.MAX_MONEY);
+  const remaining = sanitizeFiniteNumber(ctx.remainingBalance, allowance - spent, -LIMITS.MAX_MONEY, LIMITS.MAX_MONEY);
+  const savings = sanitizeFiniteNumber(ctx.monthlySavings, 0, 0, LIMITS.MAX_MONEY);
   const daysLeft = Math.max(1, Math.min(31, Math.round(sanitizeFiniteNumber(ctx.daysLeftInMonth, 1, 1, 31))));
   const monthLabel = sanitizeText(ctx.currentMonthLabel, 40, 'Current Month');
-  const displayName = sanitizeText(ctx.displayName, 80, 'Student');
+  const displayName = sanitizeText(ctx.displayName, LIMITS.DISPLAY_NAME_MAX, 'Student');
 
   const categoryTotalsText =
     ctx.categoryTotals && typeof ctx.categoryTotals === 'object'
       ? Object.entries(ctx.categoryTotals)
           .slice(0, 15)
-          .map(([cat, amount]) => {
-            const cleanCat = sanitizeText(cat, 40, 'Others');
-            const cleanAmt = sanitizeFiniteNumber(amount, 0, 0, 10000000);
-            return { cleanCat, cleanAmt };
-          })
+          .map(([cat, amount]) => ({
+            cleanCat: sanitizeText(cat, 40, 'Others'),
+            cleanAmt: sanitizeFiniteNumber(amount, 0, 0, LIMITS.MAX_MONEY),
+          }))
           .filter((item) => item.cleanAmt > 0)
           .sort((a, b) => b.cleanAmt - a.cleanAmt)
           .map((item) => {
@@ -461,9 +660,9 @@ function buildContextSummary(ctx?: FinancialContextPayload): string {
     .map((b) => {
       const bName = sanitizeText(b?.name, 60, 'Category');
       const bCat = sanitizeText(b?.category, 40, bName);
-      const bSpent = sanitizeFiniteNumber(b?.spent, 0, 0, 10000000);
-      const bLimit = sanitizeFiniteNumber(b?.limit, 0, 0, 10000000);
-      const bRem = Math.round((bLimit - bSpent) * 100) / 100;
+      const bSpent = sanitizeFiniteNumber(b?.spent, 0, 0, LIMITS.MAX_MONEY);
+      const bLimit = sanitizeFiniteNumber(b?.limit, 0, 0, LIMITS.MAX_MONEY);
+      const bRem = roundCurrency(bLimit - bSpent);
       const bPct = bLimit > 0 ? Math.round((bSpent / bLimit) * 100) : 0;
       return `- ${bName} (${bCat}): ₹${bSpent} spent / ₹${bLimit} limit (${bPct}% used, ₹${bRem} remaining)`;
     })
@@ -471,15 +670,15 @@ function buildContextSummary(ctx?: FinancialContextPayload): string {
 
   const goalsList = Array.isArray(ctx.goals) ? ctx.goals.slice(0, 15) : [];
   const totalGoalSaved = goalsList.reduce(
-    (sum, g) => sum + sanitizeFiniteNumber(g?.savedAmount, 0, 0, 100000000),
+    (sum, g) => sum + sanitizeFiniteNumber(g?.savedAmount, 0, 0, LIMITS.MAX_GOAL_MONEY),
     0,
   );
   const goalsText = goalsList
     .map((g) => {
-      const gName = sanitizeText(g?.name, 80, 'Goal');
-      const gSaved = sanitizeFiniteNumber(g?.savedAmount, 0, 0, 100000000);
-      const gTarget = sanitizeFiniteNumber(g?.targetAmount, 0, 0, 100000000);
-      const gRem = Math.max(0, Math.round((gTarget - gSaved) * 100) / 100);
+      const gName = sanitizeText(g?.name, LIMITS.GOAL_NAME_MAX, 'Goal');
+      const gSaved = sanitizeFiniteNumber(g?.savedAmount, 0, 0, LIMITS.MAX_GOAL_MONEY);
+      const gTarget = sanitizeFiniteNumber(g?.targetAmount, 0, 0, LIMITS.MAX_GOAL_MONEY);
+      const gRem = Math.max(0, roundCurrency(gTarget - gSaved));
       const gDate = sanitizeText(g?.targetDate, 16, 'N/A');
       return `- ${gName}: ₹${gSaved} saved of ₹${gTarget} (₹${gRem} remaining, target ${gDate})`;
     })
@@ -490,7 +689,7 @@ function buildContextSummary(ctx?: FinancialContextPayload): string {
       const eDate = sanitizeText(e?.date, 16, 'N/A');
       const eDesc = sanitizeText(e?.description, 160, 'Expense');
       const eCat = sanitizeText(e?.category, 40, 'Others');
-      const eAmt = sanitizeFiniteNumber(e?.amount, 0, 0, 10000000);
+      const eAmt = sanitizeFiniteNumber(e?.amount, 0, 0, LIMITS.MAX_MONEY);
       return `- ${eDate}: ${eDesc} (${eCat}) — ₹${eAmt}`;
     })
     .join('\n');
@@ -500,11 +699,11 @@ function buildContextSummary(ctx?: FinancialContextPayload): string {
     `Active Month: ${monthLabel}`,
     `Monthly Allowance: ₹${allowance}`,
     totalBudgetLimit > 0
-      ? `Configured Monthly Budget Limit: ₹${totalBudgetLimit} (₹${Math.round((totalBudgetLimit - spent) * 100) / 100} remaining)`
+      ? `Configured Monthly Budget Limit: ₹${totalBudgetLimit} (₹${roundCurrency(totalBudgetLimit - spent)} remaining)`
       : 'Configured Monthly Budget Limit: Not set yet',
     `Total Spent This Month: ₹${spent}`,
     `Remaining Allowance Balance: ₹${remaining} (${daysLeft} days left in month, ₹${Math.max(0, Math.round(remaining / Math.max(1, daysLeft)))}/day safe spend)`,
-    `Monthly Savings Logged: ₹${savings}${totalGoalSaved > 0 ? ` (Total saved across goals: ₹${Math.round(totalGoalSaved * 100) / 100})` : ''}`,
+    `Monthly Savings Logged: ₹${savings}${totalGoalSaved > 0 ? ` (Total saved across goals: ₹${roundCurrency(totalGoalSaved)})` : ''}`,
     categoryTotalsText ? `Category-wise Spending This Month:\n${categoryTotalsText}` : '',
     budgetsText ? `Category Budgets:\n${budgetsText}` : '',
     goalsText ? `Savings Goals:\n${goalsText}` : '',
@@ -529,12 +728,932 @@ async function startServer() {
     res.json({
       status: 'ok',
       aiConfigured: Boolean(getConfiguredApiKey()),
+      supabaseConfigured: Boolean(getSupabaseConfig()),
       model: MODEL_NAME,
     });
   });
 
-  // Require a verified Firebase ID token and per-UID rate limit for all AI endpoints
-  app.use('/api/ai', requireFirebaseAuth, enforceAiRateLimit);
+  // ===========================================================================
+  // Supabase Auth Endpoints (Email & Password only)
+  // ===========================================================================
+
+  app.post('/api/auth/signup', async (req: Request, res: Response) => {
+    const cfg = requireSupabaseConfigured(res);
+    if (!cfg) return;
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const fullName = sanitizeText(body.fullName, LIMITS.DISPLAY_NAME_MAX);
+    const email = sanitizeText(body.email, LIMITS.EMAIL_MAX).toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
+    const program = sanitizeText(body.program, LIMITS.PROGRAM_MAX, 'Student');
+    const monthlyAllowance = sanitizeFiniteNumber(body.monthlyAllowance, 5000, 0, LIMITS.MAX_MONEY);
+
+    if (!fullName) {
+      res.status(400).json({ error: 'Please enter your full name.' });
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+      return;
+    }
+
+    const anonClient = createAnonSupabaseClient(cfg);
+    const adminClient = createAdminSupabaseClient(cfg);
+
+    try {
+      if (adminClient) {
+        const { error: createErr } = await adminClient.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: {
+            display_name: fullName,
+            program,
+            monthly_allowance: monthlyAllowance,
+          },
+        });
+        if (createErr) {
+          res.status(400).json({ error: createErr.message });
+          return;
+        }
+        const { data: loginData, error: loginErr } = await anonClient.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (loginErr || !loginData.session || !loginData.user) {
+          res.status(400).json({ error: loginErr?.message || 'Account created, but sign-in failed.' });
+          return;
+        }
+        const userClient = createUserSupabaseClient(cfg, loginData.session.access_token);
+        const profile = await ensureProfileRow(userClient, loginData.user, {
+          displayName: fullName,
+          program,
+          monthlyAllowance,
+        });
+        res.status(201).json({
+          user: {
+            uid: loginData.user.id,
+            email: loginData.user.email || email,
+            displayName: profile.displayName,
+          },
+          session: {
+            accessToken: loginData.session.access_token,
+            refreshToken: loginData.session.refresh_token,
+          },
+          profile,
+        });
+        return;
+      }
+
+      const { data, error } = await anonClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            display_name: fullName,
+            program,
+            monthly_allowance: monthlyAllowance,
+          },
+        },
+      });
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+
+      if (!data.session || !data.user) {
+        res.status(201).json({
+          requiresConfirmation: true,
+          message: `Account created! Please check ${email} to confirm your email address, then sign in.`,
+        });
+        return;
+      }
+
+      const userClient = createUserSupabaseClient(cfg, data.session.access_token);
+      const profile = await ensureProfileRow(userClient, data.user, {
+        displayName: fullName,
+        program,
+        monthlyAllowance,
+      });
+
+      res.status(201).json({
+        user: {
+          uid: data.user.id,
+          email: data.user.email || email,
+          displayName: profile.displayName,
+        },
+        session: {
+          accessToken: data.session.access_token,
+          refreshToken: data.session.refresh_token,
+        },
+        profile,
+      });
+    } catch (err) {
+      const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/auth/login', async (req: Request, res: Response) => {
+    const cfg = requireSupabaseConfigured(res);
+    if (!cfg) return;
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = sanitizeText(body.email, LIMITS.EMAIL_MAX).toLowerCase();
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!email || !password) {
+      res.status(400).json({ error: 'Please enter both your email address and password.' });
+      return;
+    }
+
+    try {
+      const anonClient = createAnonSupabaseClient(cfg);
+      const { data, error } = await anonClient.auth.signInWithPassword({ email, password });
+
+      if (error || !data.session || !data.user) {
+        res.status(401).json({ error: error?.message || 'Invalid login credentials' });
+        return;
+      }
+
+      const userClient = createUserSupabaseClient(cfg, data.session.access_token);
+      const profile = await ensureProfileRow(userClient, data.user);
+
+      res.json({
+        user: {
+          uid: data.user.id,
+          email: data.user.email || email,
+          displayName: profile.displayName,
+        },
+        session: {
+          accessToken: data.session.access_token,
+          refreshToken: data.session.refresh_token,
+        },
+        profile,
+      });
+    } catch (err) {
+      const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/auth/refresh', async (req: Request, res: Response) => {
+    const cfg = requireSupabaseConfigured(res);
+    if (!cfg) return;
+
+    const refreshToken = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
+    if (!refreshToken) {
+      res.status(400).json({ error: 'Refresh token is required.' });
+      return;
+    }
+
+    const anonClient = createAnonSupabaseClient(cfg);
+    const { data, error } = await anonClient.auth.refreshSession({ refresh_token: refreshToken });
+    if (error || !data.session || !data.user) {
+      res.status(401).json({ error: 'Session refresh failed. Please sign in again.' });
+      return;
+    }
+
+    res.json({
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      user: {
+        uid: data.user.id,
+        email: data.user.email || '',
+      },
+    });
+  });
+
+  app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
+    const cfg = requireSupabaseConfigured(res);
+    if (!cfg) return;
+
+    const email = sanitizeText(req.body?.email, LIMITS.EMAIL_MAX).toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+
+    const anonClient = createAnonSupabaseClient(cfg);
+    const { error } = await anonClient.auth.resetPasswordForEmail(email);
+    if (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  app.post('/api/auth/logout', (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
+  // ===========================================================================
+  // Protected Supabase Data Routes (Owner-only via RLS + explicit user_id)
+  // ===========================================================================
+
+  app.get('/api/workspace', requireSupabaseAuth, async (_req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const supabaseUser = res.locals.supabaseUser as SupabaseUser;
+
+    try {
+      const profile = await ensureProfileRow(supabase, supabaseUser);
+
+      const [expensesRes, budgetsRes, goalsRes, chatRes] = await Promise.all([
+        supabase
+          .from('expenses')
+          .select('*')
+          .eq('user_id', uid)
+          .order('date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('budgets')
+          .select('*')
+          .eq('user_id', uid)
+          .order('year', { ascending: false })
+          .order('month', { ascending: false })
+          .limit(60),
+        supabase
+          .from('goals')
+          .select('*')
+          .eq('user_id', uid)
+          .order('created_at', { ascending: true })
+          .limit(30),
+        supabase
+          .from('chat_messages')
+          .select('*')
+          .eq('user_id', uid)
+          .order('created_at', { ascending: true })
+          .limit(50),
+      ]);
+
+      const firstErr = expensesRes.error || budgetsRes.error || goalsRes.error || chatRes.error;
+      if (firstErr) {
+        const mapped = mapSupabaseDbError(firstErr);
+        res.status(mapped.status).json({ error: mapped.message });
+        return;
+      }
+
+      res.json({
+        profile,
+        expenses: (expensesRes.data || []).map((r) => mapExpenseRow(r as Record<string, unknown>)),
+        monthlyBudgets: (budgetsRes.data || []).map((r) => mapBudgetRow(r as Record<string, unknown>)),
+        goals: (goalsRes.data || []).map((r) => mapGoalRow(r as Record<string, unknown>)),
+        messages: (chatRes.data || []).map((r) => mapChatRow(r as Record<string, unknown>)),
+      });
+    } catch (err) {
+      const mapped = mapSupabaseDbError(err as { code?: string; message?: string });
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.patch('/api/profile', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const patch: Record<string, unknown> = {};
+
+    if (body.displayName !== undefined) {
+      const displayName = sanitizeText(body.displayName, LIMITS.DISPLAY_NAME_MAX);
+      if (!displayName) {
+        res.status(400).json({ error: 'Full name is required.' });
+        return;
+      }
+      patch.display_name = displayName;
+    }
+
+    if (body.program !== undefined) {
+      const program = sanitizeText(body.program, LIMITS.PROGRAM_MAX);
+      if (!program) {
+        res.status(400).json({ error: 'Degree & Semester is required.' });
+        return;
+      }
+      patch.program = program;
+    }
+
+    if (body.monthlyAllowance !== undefined) {
+      const allowance = roundCurrency(Number(body.monthlyAllowance));
+      if (!Number.isFinite(allowance) || allowance < 0 || allowance > LIMITS.MAX_MONEY) {
+        res.status(400).json({ error: 'Monthly allowance must be between ₹0 and ₹1,00,00,000.' });
+        return;
+      }
+      patch.monthly_allowance = allowance;
+    }
+
+    if (body.monthlySavings !== undefined) {
+      const savings = roundCurrency(Number(body.monthlySavings));
+      if (!Number.isFinite(savings) || savings < 0 || savings > LIMITS.MAX_MONEY) {
+        res.status(400).json({ error: 'Monthly savings must be between ₹0 and ₹1,00,00,000.' });
+        return;
+      }
+      patch.monthly_savings = savings;
+    }
+
+    if (body.alertsMarkedRead !== undefined) {
+      patch.alerts_marked_read = Boolean(body.alertsMarkedRead);
+    }
+
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: 'No valid profile fields provided.' });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(patch)
+      .eq('id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({ profile: mapProfileRow(data as Record<string, unknown>) });
+  });
+
+  app.post('/api/expenses', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    const title = sanitizeText(body.title, LIMITS.EXPENSE_TITLE_MAX);
+    const description = sanitizeText(body.description, LIMITS.EXPENSE_DESC_MAX);
+    const amount = roundCurrency(Number(body.amount));
+    const category = String(body.category || '') as ExpenseCategory;
+    const paymentMethod = String(body.paymentMethod || '') as PaymentMethod;
+    const date = body.date;
+
+    if (!title) {
+      res.status(400).json({ error: 'Expense title is required.' });
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: 'Amount must be between ₹0.01 and ₹1,00,00,000.' });
+      return;
+    }
+    if (!EXPENSE_CATEGORIES.includes(category)) {
+      res.status(400).json({ error: 'Please choose a valid expense category.' });
+      return;
+    }
+    if (!isValidIsoDate(date)) {
+      res.status(400).json({ error: 'Please enter a valid expense date.' });
+      return;
+    }
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      res.status(400).json({ error: 'Please choose a valid payment method.' });
+      return;
+    }
+
+    const id = generateId('exp');
+    const { data, error } = await supabase
+      .from('expenses')
+      .insert({
+        id,
+        user_id: uid,
+        title,
+        description,
+        category,
+        amount,
+        date,
+        payment_method: paymentMethod,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    // Re-arm alert badge best-effort
+    await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
+
+    res.status(201).json({ expense: mapExpenseRow(data as Record<string, unknown>) });
+  });
+
+  app.put('/api/expenses/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 80);
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    const title = sanitizeText(body.title, LIMITS.EXPENSE_TITLE_MAX);
+    const description = sanitizeText(body.description, LIMITS.EXPENSE_DESC_MAX);
+    const amount = roundCurrency(Number(body.amount));
+    const category = String(body.category || '') as ExpenseCategory;
+    const paymentMethod = String(body.paymentMethod || '') as PaymentMethod;
+    const date = body.date;
+
+    if (!id) {
+      res.status(400).json({ error: 'Expense ID is required.' });
+      return;
+    }
+    if (!title) {
+      res.status(400).json({ error: 'Expense title is required.' });
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: 'Amount must be between ₹0.01 and ₹1,00,00,000.' });
+      return;
+    }
+    if (!EXPENSE_CATEGORIES.includes(category)) {
+      res.status(400).json({ error: 'Please choose a valid expense category.' });
+      return;
+    }
+    if (!isValidIsoDate(date)) {
+      res.status(400).json({ error: 'Please enter a valid expense date.' });
+      return;
+    }
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      res.status(400).json({ error: 'Please choose a valid payment method.' });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('expenses')
+      .update({
+        title,
+        description,
+        category,
+        amount,
+        date,
+        payment_method: paymentMethod,
+      })
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+    if (!data) {
+      res.status(404).json({ error: 'Expense not found.' });
+      return;
+    }
+
+    await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
+
+    res.json({ expense: mapExpenseRow(data as Record<string, unknown>) });
+  });
+
+  app.delete('/api/expenses/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 80);
+
+    if (!id) {
+      res.status(400).json({ error: 'Expense ID is required.' });
+      return;
+    }
+
+    const { error } = await supabase.from('expenses').delete().eq('id', id).eq('user_id', uid);
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  app.post('/api/budgets', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    const month = Number(body.month);
+    const year = Number(body.year);
+    const totalBudget = roundCurrency(Number(body.totalBudget));
+    const categoryBudgets = normalizeCategoryBudgets(body.categoryBudgets);
+
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'Please choose a valid month (January–December).' });
+      return;
+    }
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      res.status(400).json({ error: 'Please choose a valid year between 2000 and 2100.' });
+      return;
+    }
+    if (!Number.isFinite(totalBudget) || totalBudget <= 0 || totalBudget > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: 'Total monthly budget must be between ₹1 and ₹1,00,00,000.' });
+      return;
+    }
+
+    const allocated = roundCurrency(
+      EXPENSE_CATEGORIES.reduce((sum, cat) => sum + (categoryBudgets[cat] || 0), 0),
+    );
+    if (allocated <= 0) {
+      res.status(400).json({ error: 'Please allocate at least ₹1 across your categories before saving.' });
+      return;
+    }
+    if (allocated > totalBudget) {
+      res.status(400).json({ error: 'Category allocations exceed your total monthly budget.' });
+      return;
+    }
+
+    const id = `${year}-${String(month).padStart(2, '0')}`;
+    const { data: existing, error: checkErr } = await supabase
+      .from('budgets')
+      .select('id')
+      .eq('user_id', uid)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (checkErr) {
+      const mapped = mapSupabaseDbError(checkErr);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+    if (existing) {
+      res.status(409).json({
+        error: `A budget for ${id} already exists. Edit the existing budget instead of creating a duplicate.`,
+      });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('budgets')
+      .insert({
+        id,
+        user_id: uid,
+        month,
+        year,
+        total_budget: totalBudget,
+        category_budgets: categoryBudgets,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
+
+    res.status(201).json({ budget: mapBudgetRow(data as Record<string, unknown>) });
+  });
+
+  app.put('/api/budgets/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 16);
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    if (!/^\d{4}-\d{2}$/.test(id)) {
+      res.status(400).json({ error: 'Invalid budget ID format.' });
+      return;
+    }
+
+    const totalBudget = roundCurrency(Number(body.totalBudget));
+    const categoryBudgets = normalizeCategoryBudgets(body.categoryBudgets);
+
+    if (!Number.isFinite(totalBudget) || totalBudget <= 0 || totalBudget > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: 'Total monthly budget must be between ₹1 and ₹1,00,00,000.' });
+      return;
+    }
+
+    const allocated = roundCurrency(
+      EXPENSE_CATEGORIES.reduce((sum, cat) => sum + (categoryBudgets[cat] || 0), 0),
+    );
+    if (allocated <= 0) {
+      res.status(400).json({ error: 'Please allocate at least ₹1 across your categories before saving.' });
+      return;
+    }
+    if (allocated > totalBudget) {
+      res.status(400).json({ error: 'Category allocations exceed your total monthly budget.' });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('budgets')
+      .update({
+        total_budget: totalBudget,
+        category_budgets: categoryBudgets,
+      })
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+    if (!data) {
+      res.status(404).json({ error: 'Monthly budget record could not be found.' });
+      return;
+    }
+
+    await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
+
+    res.json({ budget: mapBudgetRow(data as Record<string, unknown>) });
+  });
+
+  app.patch('/api/budgets/:id/category', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 16);
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    if (!/^\d{4}-\d{2}$/.test(id)) {
+      res.status(400).json({ error: 'Invalid budget ID format.' });
+      return;
+    }
+
+    const category = String(body.category || '') as ExpenseCategory;
+    const limitAmount = roundCurrency(Number(body.limit));
+    const autoIncreaseTotal = Boolean(body.autoIncreaseTotal);
+
+    if (!EXPENSE_CATEGORIES.includes(category)) {
+      res.status(400).json({ error: 'Invalid expense category.' });
+      return;
+    }
+    if (!Number.isFinite(limitAmount) || limitAmount < 0 || limitAmount > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: `${category} budget must be between ₹0 and ₹1,00,00,000.` });
+      return;
+    }
+
+    const { data: existing, error: getErr } = await supabase
+      .from('budgets')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', uid)
+      .maybeSingle();
+
+    if (getErr) {
+      const mapped = mapSupabaseDbError(getErr);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+    if (!existing) {
+      res.status(404).json({ error: 'Monthly budget record could not be found.' });
+      return;
+    }
+
+    const live = mapBudgetRow(existing as Record<string, unknown>);
+    const nextCategories = {
+      ...live.categoryBudgets,
+      [category]: limitAmount,
+    };
+    const nextAllocated = roundCurrency(
+      EXPENSE_CATEGORIES.reduce((sum, cat) => sum + (nextCategories[cat] || 0), 0),
+    );
+    const nextTotal =
+      autoIncreaseTotal && nextAllocated > live.totalBudget ? nextAllocated : live.totalBudget;
+
+    if (nextAllocated <= 0) {
+      res.status(400).json({ error: 'At least ₹1 must remain allocated across categories.' });
+      return;
+    }
+    if (nextAllocated > nextTotal) {
+      res.status(400).json({ error: 'Category allocations exceed your total monthly budget.' });
+      return;
+    }
+
+    const { data: updated, error: updateErr } = await supabase
+      .from('budgets')
+      .update({
+        total_budget: nextTotal,
+        category_budgets: nextCategories,
+      })
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .single();
+
+    if (updateErr) {
+      const mapped = mapSupabaseDbError(updateErr);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    await supabase.from('profiles').update({ alerts_marked_read: false }).eq('id', uid);
+
+    res.json({ budget: mapBudgetRow(updated as Record<string, unknown>) });
+  });
+
+  app.delete('/api/budgets/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 16);
+
+    if (!/^\d{4}-\d{2}$/.test(id)) {
+      res.status(400).json({ error: 'Invalid budget ID format.' });
+      return;
+    }
+
+    const { error } = await supabase.from('budgets').delete().eq('id', id).eq('user_id', uid);
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  app.post('/api/goals', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    const name = sanitizeText(body.name, LIMITS.GOAL_NAME_MAX);
+    const targetAmount = roundCurrency(Number(body.targetAmount));
+    const savedAmount = roundCurrency(Number(body.savedAmount ?? 0));
+    const targetDate = body.targetDate;
+    const icon = sanitizeText(body.icon, LIMITS.ICON_MAX, 'savings');
+
+    if (!name) {
+      res.status(400).json({ error: 'Goal name is required.' });
+      return;
+    }
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0 || targetAmount > LIMITS.MAX_GOAL_MONEY) {
+      res.status(400).json({ error: 'Target amount must be between ₹1 and ₹10,00,00,000.' });
+      return;
+    }
+    if (!Number.isFinite(savedAmount) || savedAmount < 0 || savedAmount > LIMITS.MAX_GOAL_MONEY) {
+      res.status(400).json({ error: 'Already saved amount must be ₹0 or greater.' });
+      return;
+    }
+    if (!isValidIsoDate(targetDate)) {
+      res.status(400).json({ error: 'Please choose a valid target date.' });
+      return;
+    }
+
+    const id = generateId('goal');
+    const { data, error } = await supabase
+      .from('goals')
+      .insert({
+        id,
+        user_id: uid,
+        name,
+        target_amount: targetAmount,
+        saved_amount: savedAmount,
+        target_date: targetDate,
+        icon,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.status(201).json({ goal: mapGoalRow(data as Record<string, unknown>) });
+  });
+
+  app.post('/api/goals/:id/contribute', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 80);
+    const amount = roundCurrency(Number(req.body?.amount));
+
+    if (!id) {
+      res.status(400).json({ error: 'Goal ID is required.' });
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > LIMITS.MAX_MONEY) {
+      res.status(400).json({ error: 'Contribution amount must be between ₹1 and ₹1,00,00,000.' });
+      return;
+    }
+
+    const [{ data: goalRow, error: goalErr }, { data: profileRow, error: profileErr }] = await Promise.all([
+      supabase.from('goals').select('*').eq('id', id).eq('user_id', uid).maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+    ]);
+
+    if (goalErr || profileErr) {
+      const mapped = mapSupabaseDbError(goalErr || profileErr);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+    if (!goalRow) {
+      res.status(404).json({ error: 'Savings goal could not be found.' });
+      return;
+    }
+
+    const nextSaved = roundCurrency(Math.min(LIMITS.MAX_GOAL_MONEY, Number(goalRow.saved_amount || 0) + amount));
+    const currentMonthlySavings = profileRow ? Number(profileRow.monthly_savings || 0) : 0;
+    const nextMonthlySavings = roundCurrency(Math.min(LIMITS.MAX_MONEY, currentMonthlySavings + amount));
+
+    const [{ data: updatedGoal, error: updGoalErr }, { data: updatedProfile, error: updProfileErr }] =
+      await Promise.all([
+        supabase
+          .from('goals')
+          .update({ saved_amount: nextSaved })
+          .eq('id', id)
+          .eq('user_id', uid)
+          .select('*')
+          .single(),
+        supabase
+          .from('profiles')
+          .update({ monthly_savings: nextMonthlySavings })
+          .eq('id', uid)
+          .select('*')
+          .single(),
+      ]);
+
+    if (updGoalErr || updProfileErr) {
+      const mapped = mapSupabaseDbError(updGoalErr || updProfileErr);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({
+      goal: mapGoalRow(updatedGoal as Record<string, unknown>),
+      profile: mapProfileRow(updatedProfile as Record<string, unknown>),
+    });
+  });
+
+  app.delete('/api/goals/:id', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const id = sanitizeText(req.params.id, 80);
+
+    if (!id) {
+      res.status(400).json({ error: 'Goal ID is required.' });
+      return;
+    }
+
+    const { error } = await supabase.from('goals').delete().eq('id', id).eq('user_id', uid);
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  app.post('/api/chat', requireSupabaseAuth, async (req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+    const role = req.body?.role === 'user' ? 'user' : 'assistant';
+    const content = sanitizeText(req.body?.content, LIMITS.CHAT_CONTENT_MAX);
+
+    if (!content) {
+      res.status(400).json({ error: 'Message content is required.' });
+      return;
+    }
+
+    const id = generateId('msg');
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .insert({
+        id,
+        user_id: uid,
+        role,
+        content,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.status(201).json({ message: mapChatRow(data as Record<string, unknown>) });
+  });
+
+  app.delete('/api/chat', requireSupabaseAuth, async (_req: Request, res: Response) => {
+    const uid = String(res.locals.uid);
+    const supabase = res.locals.supabase as SupabaseClient;
+
+    const { error } = await supabase.from('chat_messages').delete().eq('user_id', uid);
+    if (error) {
+      const mapped = mapSupabaseDbError(error);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  // ===========================================================================
+  // Gemini AI Endpoints (Authenticated via Supabase + Rate Limited)
+  // ===========================================================================
+  app.use('/api/ai', requireSupabaseAuth, enforceAiRateLimit);
 
   // 1. AI Financial Assistant Chat
   app.post('/api/ai/chat', async (req: Request, res: Response) => {
@@ -575,6 +1694,7 @@ async function startServer() {
         model: MODEL_NAME,
         contents: prompt,
         config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are MoneyMate AI, a warm, practical, and numerically precise personal finance assistant for Indian college students. Always use Indian Rupees (₹) formatted with commas (e.g., ₹1,200). Base every number strictly on the provided financial snapshot. Keep responses concise (2-4 short paragraphs or a crisp bulleted breakdown), actionable, and encouraging. Never invent transactions not in the snapshot.',
         },
@@ -604,6 +1724,7 @@ async function startServer() {
         model: MODEL_NAME,
         contents: `Analyze this student's current financial snapshot and return 1 concise spending pattern observation and 1 concrete actionable rupee-saving tip:\n\n${contextSummary}`,
         config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are MoneyMate AI. Return crisp, grounded financial insights in Indian Rupees (₹). Each field must be 1-2 short sentences (under 180 characters each).',
           responseMimeType: 'application/json',
@@ -656,7 +1777,7 @@ async function startServer() {
       const numericPrice = Number(price);
       const cleanCategory = sanitizeText(category, 40, 'Shopping');
 
-      if (!cleanName || !Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > 10000000) {
+      if (!cleanName || !Number.isFinite(numericPrice) || numericPrice <= 0 || numericPrice > LIMITS.MAX_MONEY) {
         res.status(400).json({ error: 'Provide a valid product name and positive price.' });
         return;
       }
@@ -673,6 +1794,7 @@ async function startServer() {
           'Evaluate affordability using these thresholds on remaining balance: <= 25% is "Affordable", 26%-75% is "Consider Waiting", > 75% or negative balance is "Not Recommended". Provide concise, specific student-focused reasoning.',
         ].join('\n'),
         config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
             'You are MoneyMate AI Smart Purchase Advisor for Indian college students. Return strictly valid JSON with realistic ₹ calculations based on the snapshot.',
           responseMimeType: 'application/json',
@@ -753,7 +1875,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `MoneyMate AI server running on http://0.0.0.0:${PORT} (mode=${isProduction ? 'production' : 'development'}, aiConfigured=${Boolean(getConfiguredApiKey())})`,
+      `MoneyMate AI server running on http://0.0.0.0:${PORT} (mode=${isProduction ? 'production' : 'development'}, supabaseConfigured=${Boolean(getSupabaseConfig())}, aiConfigured=${Boolean(getConfiguredApiKey())})`,
     );
   });
 }

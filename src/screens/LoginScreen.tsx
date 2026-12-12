@@ -8,7 +8,6 @@ export const LoginScreen: React.FC = () => {
   const {
     loginWithEmail,
     registerWithEmail,
-    signInWithGoogle,
     resetPassword,
     authError,
     clearAuthError,
@@ -25,11 +24,10 @@ export const LoginScreen: React.FC = () => {
   const [localError, setLocalError] = useState<string | null>(null);
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
 
   const isSignup = mode === 'signup';
   const isReset = mode === 'reset';
-  const busy = submitting || googleBusy;
+  const busy = submitting;
   const displayedError = localError || authError;
 
   const switchMode = (next: AuthViewMode) => {
@@ -37,19 +35,6 @@ export const LoginScreen: React.FC = () => {
     setLocalError(null);
     setResetSuccessMessage(null);
     clearAuthError();
-  };
-
-  const handleGoogleSignIn = async () => {
-    setLocalError(null);
-    setResetSuccessMessage(null);
-    setGoogleBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch {
-      // Error surfaced via FinanceContext authError
-    } finally {
-      setGoogleBusy(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,12 +85,19 @@ export const LoginScreen: React.FC = () => {
 
       setSubmitting(true);
       try {
-        await registerWithEmail({
+        const result = await registerWithEmail({
           fullName: fullName.trim(),
           email: email.trim(),
           password,
           monthlyAllowance: numericAllowance,
         });
+        if (result?.requiresConfirmation) {
+          setMode('login');
+          setResetSuccessMessage(
+            result.message ||
+              `Account created! Please confirm your email address at ${email.trim()} and then sign in.`,
+          );
+        }
       } catch {
         // Error surfaced via FinanceContext authError
       } finally {
@@ -166,15 +158,15 @@ export const LoginScreen: React.FC = () => {
                 Private
               </span>
               <span className="font-body text-body-sm text-light-inverse-primary">
-                Each account is strictly isolated to your UID
+                Protected with Supabase Row Level Security
               </span>
             </div>
             <div className="p-4 rounded-md bg-light-tertiary/50 flex flex-col gap-gutter-xs">
               <span className="font-headline text-headline-md text-success-container tabular-nums">
-                Real-Time
+                PostgreSQL
               </span>
               <span className="font-body text-body-sm text-light-inverse-primary">
-                Synced securely with Firebase Cloud Firestore
+                Synced securely with your Supabase database
               </span>
             </div>
           </div>
@@ -182,7 +174,7 @@ export const LoginScreen: React.FC = () => {
 
         <div className="flex items-center justify-between pt-4 border-t border-light-tertiary relative z-10">
           <p className="font-body text-body-sm text-light-inverse-primary">
-            Protected by Firebase Authentication
+            Protected by Supabase Authentication
           </p>
           <span className="font-mono text-mono-sm text-success-container">256-bit TLS</span>
         </div>
@@ -259,10 +251,10 @@ export const LoginScreen: React.FC = () => {
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant">
                 {isReset
-                  ? 'Enter your registered email address and we will send you a Firebase password reset link.'
+                  ? 'Enter your registered email address and we will send you a Supabase password reset link.'
                   : isSignup
-                    ? 'Register with your email or Google account to start tracking your finances.'
-                    : 'Sign in with your account to view your expenses, budgets, and AI insights.'}
+                    ? 'Register with your email address to start tracking your finances.'
+                    : 'Sign in with your email and password to view your expenses, budgets, and AI insights.'}
               </p>
             </header>
 
@@ -286,51 +278,6 @@ export const LoginScreen: React.FC = () => {
                 </span>
                 <span>{resetSuccessMessage}</span>
               </div>
-            )}
-
-            {/* Google Sign-In */}
-            {!isReset && (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleGoogleSignIn}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-gutter-sm px-4 py-2.5 rounded bg-light-surface text-light-primary border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change disabled:opacity-60"
-                >
-                  {googleBusy ? (
-                    <span className="material-symbols-outlined text-[20px] animate-spin">
-                      progress_activity
-                    </span>
-                  ) : (
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-                      />
-                    </svg>
-                  )}
-                  <span>{googleBusy ? 'Connecting to Google...' : 'Continue with Google'}</span>
-                </button>
-
-                <div className="relative flex items-center justify-center">
-                  <div className="w-full border-t border-light-outline-variant" />
-                  <span className="px-3 bg-light-surface font-body text-body-sm text-light-on-surface-variant whitespace-nowrap">
-                    or with email
-                  </span>
-                </div>
-              </>
             )}
 
             {/* Form */}

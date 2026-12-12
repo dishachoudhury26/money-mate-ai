@@ -28,7 +28,7 @@ function FullScreenLoader({ message }: { message: string }) {
 }
 
 function MoneyMateApp() {
-  const { authReady, firebaseUser, profile, loadingData } = useFinance();
+  const { authReady, authUser, profile, loadingData } = useFinance();
   const [activePage, setActivePage] = useState<PageId>('dashboard');
   const [focusExpenseSignal, setFocusExpenseSignal] = useState(0);
   const [openSettingsSignal, setOpenSettingsSignal] = useState(0);
@@ -36,11 +36,11 @@ function MoneyMateApp() {
 
   // Reset navigation state when signing out so a subsequent user always lands on dashboard
   useEffect(() => {
-    if (!firebaseUser) {
+    if (!authUser) {
       setActivePage('dashboard');
       setPendingAiPrompt(null);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   const handleNavigate = (
     page: PageId,
@@ -61,7 +61,7 @@ function MoneyMateApp() {
   }
 
   // Strictly protect all application routes: unauthenticated users only see Login / Sign Up
-  if (!firebaseUser) {
+  if (!authUser) {
     return <LoginScreen />;
   }
 

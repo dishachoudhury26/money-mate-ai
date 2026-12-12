@@ -1,6 +1,6 @@
 /**
  * Isolated development-only sample fixtures.
- * Kept strictly separate from authenticated Firebase user accounts and never
+ * Kept strictly separate from authenticated Supabase user accounts and never
  * auto-loaded into production or signed-in sessions.
  */
 import { Expense, MonthlyBudget, SavingsGoal } from '../types';

@@ -1,32 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { apiRequest, clearAuthTokens, setAuthTokens } from '../lib/session';
 import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  updateProfile as updateFirebaseAuthProfile,
-  User as FirebaseUser,
-} from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  deleteField,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
-import {
+  AuthUser,
   CategoryBudgetMap,
   ChatMessage,
   EXPENSE_CATEGORIES,
@@ -42,11 +17,10 @@ import {
   SpendingAlert,
   UserProfile,
 } from '../types';
-import { formatFirebaseAuthError } from '../utils/authErrors';
+import { formatAuthError } from '../utils/authErrors';
 import {
   computeMonthlyBudgetMetrics,
   createEmptyCategoryBudgets,
-  formatBudgetId,
   formatMonthYearLabel,
   getCurrentMonthYear,
   roundCurrency,
@@ -70,26 +44,9 @@ interface RegistrationInput {
   program?: string;
 }
 
-interface PendingProfileData {
-  displayName: string;
-  monthlyAllowance: number;
-  program: string;
-}
-
-function generateId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 10);
-  return `${prefix}-${Date.now().toString(36)}-${rand}`;
-}
-
-function buildFallbackDisplayName(user: FirebaseUser): string {
-  if (user.displayName && user.displayName.trim()) {
-    return user.displayName.trim().slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX);
-  }
-  const emailPrefix = (user.email || '').split('@')[0]?.trim();
-  if (emailPrefix) {
-    return emailPrefix.slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX);
-  }
-  return 'Student';
+export interface RegistrationResult {
+  requiresConfirmation?: boolean;
+  message?: string;
 }
 
 export interface ExpenseWriteInput {
@@ -101,9 +58,28 @@ export interface ExpenseWriteInput {
   description?: string;
 }
 
+interface AuthSessionResponse {
+  requiresConfirmation?: boolean;
+  message?: string;
+  user?: AuthUser;
+  session?: {
+    accessToken: string;
+    refreshToken?: string;
+  };
+  profile?: UserProfile;
+}
+
+interface WorkspaceResponse {
+  profile: UserProfile;
+  expenses: Expense[];
+  monthlyBudgets: MonthlyBudget[];
+  goals: SavingsGoal[];
+  messages: ChatMessage[];
+}
+
 interface FinanceContextValue {
   authReady: boolean;
-  firebaseUser: FirebaseUser | null;
+  authUser: AuthUser | null;
   profile: UserProfile | null;
   expenses: Expense[];
   currentMonthExpenses: Expense[];
@@ -128,9 +104,8 @@ interface FinanceContextValue {
   loadingData: boolean;
   authError: string | null;
   clearAuthError: () => void;
-  registerWithEmail: (input: RegistrationInput) => Promise<void>;
+  registerWithEmail: (input: RegistrationInput) => Promise<RegistrationResult | void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (
@@ -167,10 +142,21 @@ interface FinanceContextValue {
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
+function sortExpenses(list: Expense[]): Expense[] {
+  return [...list].sort((a, b) => {
+    const dateCmp = b.date.localeCompare(a.date);
+    if (dateCmp !== 0) return dateCmp;
+    return b.createdAtMs - a.createdAtMs;
+  });
+}
+
+function sortBudgets(list: MonthlyBudget[]): MonthlyBudget[] {
+  return [...list].sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month));
+}
+
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [authReady, setAuthReady] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [profileReadyUid, setProfileReadyUid] = useState<string | null>(null);
+  const [authReady] = useState(true);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [budgetsLoading, setBudgetsLoading] = useState(false);
@@ -182,299 +168,33 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const pendingRegistrationRef = useRef<PendingProfileData | null>(null);
-  const profileInitInFlightRef = useRef<Map<string, Promise<void>>>(new Map());
-
-  const ensureUserProfile = useCallback(async (user: FirebaseUser): Promise<void> => {
-    const existingPromise = profileInitInFlightRef.current.get(user.uid);
-    if (existingPromise) {
-      return existingPromise;
-    }
-
-    const task = (async () => {
-      const userRef = doc(db, 'users', user.uid);
-      const snap = await getDoc(userRef);
-      const pending = pendingRegistrationRef.current;
-
-      if (!snap.exists()) {
-        const displayName = (pending?.displayName || buildFallbackDisplayName(user))
-          .trim()
-          .slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX) || 'Student';
-        const email = (user.email || '').trim().slice(0, SCHEMA_LIMITS.EMAIL_MAX);
-        const program = (pending?.program || 'Student')
-          .trim()
-          .slice(0, SCHEMA_LIMITS.PROGRAM_MAX) || 'Student';
-        const monthlyAllowance = Math.max(
-          0,
-          Math.min(10000000, Number(pending?.monthlyAllowance ?? 5000) || 0),
-        );
-
-        await setDoc(userRef, {
-          uid: user.uid,
-          displayName,
-          email,
-          program,
-          monthlyAllowance,
-          monthlySavings: 0,
-          alertsMarkedRead: false,
-          seededDemo: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      pendingRegistrationRef.current = null;
-    })();
-
-    profileInitInFlightRef.current.set(user.uid, task);
-    try {
-      await task;
-    } finally {
-      profileInitInFlightRef.current.delete(user.uid);
-    }
-  }, []);
-
-  // Listen to real Firebase Authentication state changes
-  useEffect(() => {
-    let active = true;
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (!active) return;
-
-      if (!user) {
-        setFirebaseUser(null);
-        setProfileReadyUid(null);
-        setProfile(null);
-        setExpenses([]);
-        setMonthlyBudgets([]);
-        setBudgetsLoading(false);
-        setBudgetsError(null);
-        setGoals([]);
-        setMessages([]);
-        setLoadingData(false);
-        setAuthReady(true);
-        return;
-      }
-
-      setFirebaseUser(user);
-      setLoadingData(true);
-      try {
-        await ensureUserProfile(user);
-        if (active) {
-          setProfileReadyUid(user.uid);
-        }
-      } catch (err) {
-        if (active) {
-          setLoadingData(false);
-          setAuthReady(true);
-        }
-        handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
-      } finally {
-        if (active) {
-          setLoadingData(false);
-          setAuthReady(true);
-        }
-      }
-    });
-
-    return () => {
-      active = false;
-      unsub();
-    };
-  }, [ensureUserProfile]);
-
-  // Subscribe to Firestore documents strictly scoped to the authenticated user's UID
-  const uid = firebaseUser?.uid ?? null;
-  useEffect(() => {
-    if (!authReady || !uid || profileReadyUid !== uid) return;
-
-    const profilePath = `users/${uid}`;
-    const unsubProfile = onSnapshot(
-      doc(db, 'users', uid),
-      (snap) => {
-        if (snap.exists()) {
-          const d = snap.data();
-          setProfile({
-            uid,
-            displayName: String(d.displayName || 'Student'),
-            email: String(d.email || firebaseUser?.email || ''),
-            program: String(d.program || 'Student'),
-            monthlyAllowance: Number(d.monthlyAllowance ?? 0),
-            monthlySavings: Number(d.monthlySavings ?? 0),
-            alertsMarkedRead: Boolean(d.alertsMarkedRead),
-            seededDemo: Boolean(d.seededDemo),
-          });
-        }
-      },
-      (err) => handleFirestoreError(err, OperationType.GET, profilePath),
-    );
-
-    const expensesPath = `users/${uid}/expenses`;
-    const unsubExpenses = onSnapshot(
-      query(
-        collection(db, 'users', uid, 'expenses'),
-        where('ownerId', '==', uid),
-        orderBy('date', 'desc'),
-        limit(200),
-      ),
-      (snap) => {
-        const list: Expense[] = snap.docs
-          .map((d) => {
-            const data = d.data();
-            const hasExplicitTitle = typeof data.title === 'string' && data.title.trim().length > 0;
-            const title = hasExplicitTitle
-              ? String(data.title).trim()
-              : String(data.description || 'Expense').trim() || 'Expense';
-            const description = hasExplicitTitle
-              ? String(data.description || '').trim()
-              : String(data.merchant || '').trim();
-            const rawCategory = String(data.category || 'Others') as ExpenseCategory;
-            const category: ExpenseCategory = EXPENSE_CATEGORIES.includes(rawCategory)
-              ? rawCategory
-              : 'Others';
-            const rawMethod = String(data.paymentMethod || 'UPI') as PaymentMethod;
-            const paymentMethod: PaymentMethod = PAYMENT_METHODS.includes(rawMethod)
-              ? rawMethod
-              : 'UPI';
-            const createdAtMs = data.createdAt?.toMillis ? data.createdAt.toMillis() : 0;
-            return {
-              id: d.id,
-              ownerId: String(data.ownerId || uid),
-              title,
-              description,
-              category,
-              amount: Number(data.amount || 0),
-              date: String(data.date || getTodayIsoDate()),
-              paymentMethod,
-              createdAtMs,
-            };
-          })
-          .sort((a, b) => {
-            const dateCmp = b.date.localeCompare(a.date);
-            if (dateCmp !== 0) return dateCmp;
-            return b.createdAtMs - a.createdAtMs;
-          });
-        setExpenses(list);
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, expensesPath),
-    );
-
-    const budgetsPath = `users/${uid}/budgets`;
+  const loadWorkspace = useCallback(async () => {
+    setLoadingData(true);
     setBudgetsLoading(true);
     setBudgetsError(null);
-    const unsubBudgets = onSnapshot(
-      query(collection(db, 'users', uid, 'budgets'), where('ownerId', '==', uid), limit(60)),
-      (snap) => {
-        const list: MonthlyBudget[] = [];
-        for (const d of snap.docs) {
-          const data = d.data();
-          const month = Number(data.month);
-          const year = Number(data.year);
-          const totalBudget = Number(data.totalBudget);
-          if (
-            !Number.isInteger(month) ||
-            month < 1 ||
-            month > 12 ||
-            !Number.isInteger(year) ||
-            year < 2000 ||
-            year > 2100 ||
-            !Number.isFinite(totalBudget) ||
-            totalBudget <= 0 ||
-            !data.categoryBudgets ||
-            typeof data.categoryBudgets !== 'object'
-          ) {
-            continue;
-          }
-
-          const rawCb = data.categoryBudgets as Record<string, unknown>;
-          const categoryBudgets = createEmptyCategoryBudgets();
-          for (const cat of EXPENSE_CATEGORIES) {
-            const rawVal = rawCb[cat] ?? rawCb[cat.toLowerCase()];
-            const val = typeof rawVal === 'number' ? rawVal : Number(rawVal);
-            categoryBudgets[cat] = Number.isFinite(val) && val >= 0 ? roundCurrency(val) : 0;
-          }
-
-          list.push({
-            id: d.id,
-            ownerId: String(data.ownerId || uid),
-            month,
-            year,
-            totalBudget: roundCurrency(totalBudget),
-            categoryBudgets,
-            createdAtMs: data.createdAt?.toMillis ? data.createdAt.toMillis() : 0,
-            updatedAtMs: data.updatedAt?.toMillis ? data.updatedAt.toMillis() : 0,
-          });
-        }
-        list.sort((a, b) => (b.year !== a.year ? b.year - a.year : b.month - a.month));
-        setMonthlyBudgets(list);
-        setBudgetsLoading(false);
-        setBudgetsError(null);
-      },
-      (err) => {
-        setBudgetsLoading(false);
-        setBudgetsError('Unable to sync your monthly budgets from Cloud Firestore.');
-        handleFirestoreError(err, OperationType.LIST, budgetsPath);
-      },
-    );
-
-    const goalsPath = `users/${uid}/goals`;
-    const unsubGoals = onSnapshot(
-      query(collection(db, 'users', uid, 'goals'), where('ownerId', '==', uid), limit(30)),
-      (snap) => {
-        const list: SavingsGoal[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            ownerId: String(data.ownerId || uid),
-            name: String(data.name || ''),
-            targetAmount: Number(data.targetAmount || 0),
-            savedAmount: Number(data.savedAmount || 0),
-            targetDate: String(data.targetDate || getTodayIsoDate()),
-            icon: String(data.icon || 'savings'),
-          };
-        });
-        setGoals(list);
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, goalsPath),
-    );
-
-    const chatPath = `users/${uid}/chatMessages`;
-    const unsubChat = onSnapshot(
-      query(
-        collection(db, 'users', uid, 'chatMessages'),
-        where('ownerId', '==', uid),
-        orderBy('createdAt', 'asc'),
-        limit(50),
-      ),
-      (snap) => {
-        const list: ChatMessage[] = snap.docs.map((d) => {
-          const data = d.data();
-          const ts = data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now();
-          return {
-            id: d.id,
-            ownerId: String(data.ownerId || uid),
-            role: data.role === 'user' ? 'user' : 'assistant',
-            content: String(data.content || ''),
-            createdAtMs: ts,
-          };
-        });
-        setMessages(list);
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, chatPath),
-    );
-
-    return () => {
-      unsubProfile();
-      unsubExpenses();
-      unsubBudgets();
-      unsubGoals();
-      unsubChat();
-    };
-  }, [authReady, uid, profileReadyUid, firebaseUser?.email]);
+    try {
+      const data = await apiRequest<WorkspaceResponse>('/api/workspace', {
+        fallbackError: 'Unable to load your Supabase workspace.',
+      });
+      setProfile(data.profile);
+      setExpenses(sortExpenses(data.expenses || []));
+      setMonthlyBudgets(sortBudgets(data.monthlyBudgets || []));
+      setGoals(data.goals || []);
+      setMessages(data.messages || []);
+    } catch (err) {
+      const msg = formatAuthError(err);
+      setBudgetsError(msg);
+      throw new Error(msg);
+    } finally {
+      setLoadingData(false);
+      setBudgetsLoading(false);
+    }
+  }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const registerWithEmail = useCallback(
-    async (input: RegistrationInput) => {
+    async (input: RegistrationInput): Promise<RegistrationResult | void> => {
       setAuthError(null);
       const cleanName = input.fullName.trim().slice(0, SCHEMA_LIMITS.DISPLAY_NAME_MAX);
       const cleanEmail = input.email.trim();
@@ -497,53 +217,92 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error(msg);
       }
 
-      pendingRegistrationRef.current = {
-        displayName: cleanName,
-        monthlyAllowance: cleanAllowance,
-        program: cleanProgram,
-      };
-
       try {
-        const credential = await createUserWithEmailAndPassword(auth, cleanEmail, input.password);
-        await updateFirebaseAuthProfile(credential.user, { displayName: cleanName });
-        await ensureUserProfile(credential.user);
+        const resp = await apiRequest<AuthSessionResponse>('/api/auth/signup', {
+          method: 'POST',
+          requireAuth: false,
+          body: {
+            fullName: cleanName,
+            email: cleanEmail,
+            password: input.password,
+            monthlyAllowance: cleanAllowance,
+            program: cleanProgram,
+          },
+          fallbackError: 'Unable to create your account.',
+        });
+
+        if (resp.requiresConfirmation) {
+          return {
+            requiresConfirmation: true,
+            message: resp.message,
+          };
+        }
+
+        if (!resp.session?.accessToken || !resp.user) {
+          throw new Error('Account created, but no active session was returned.');
+        }
+
+        setAuthTokens({
+          accessToken: resp.session.accessToken,
+          refreshToken: resp.session.refreshToken ?? null,
+        });
+        setAuthUser(resp.user);
+        if (resp.profile) {
+          setProfile(resp.profile);
+        }
+        await loadWorkspace();
       } catch (err) {
-        pendingRegistrationRef.current = null;
-        const msg = formatFirebaseAuthError(err);
+        clearAuthTokens();
+        setAuthUser(null);
+        const msg = formatAuthError(err);
         setAuthError(msg);
         throw new Error(msg);
       }
     },
-    [ensureUserProfile],
+    [loadWorkspace],
   );
 
-  const loginWithEmail = useCallback(async (email: string, password: string) => {
-    setAuthError(null);
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !password) {
-      const msg = 'Please enter both your email address and password.';
-      setAuthError(msg);
-      throw new Error(msg);
-    }
-    try {
-      await signInWithEmailAndPassword(auth, cleanEmail, password);
-    } catch (err) {
-      const msg = formatFirebaseAuthError(err);
-      setAuthError(msg);
-      throw new Error(msg);
-    }
-  }, []);
+  const loginWithEmail = useCallback(
+    async (email: string, password: string) => {
+      setAuthError(null);
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !password) {
+        const msg = 'Please enter both your email address and password.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
 
-  const signInWithGoogle = useCallback(async () => {
-    setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const msg = formatFirebaseAuthError(err);
-      setAuthError(msg);
-      throw new Error(msg);
-    }
-  }, []);
+      try {
+        const resp = await apiRequest<AuthSessionResponse>('/api/auth/login', {
+          method: 'POST',
+          requireAuth: false,
+          body: { email: cleanEmail, password },
+          fallbackError: 'Unable to sign in.',
+        });
+
+        if (!resp.session?.accessToken || !resp.user) {
+          throw new Error('Unable to start your session. Please try again.');
+        }
+
+        setAuthTokens({
+          accessToken: resp.session.accessToken,
+          refreshToken: resp.session.refreshToken ?? null,
+        });
+        setAuthUser(resp.user);
+        if (resp.profile) {
+          setProfile(resp.profile);
+        }
+        await loadWorkspace();
+      } catch (err) {
+        clearAuthTokens();
+        setAuthUser(null);
+        const msg = formatAuthError(err);
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    },
+    [loadWorkspace],
+  );
 
   const resetPassword = useCallback(async (email: string) => {
     setAuthError(null);
@@ -554,9 +313,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       throw new Error(msg);
     }
     try {
-      await sendPasswordResetEmail(auth, cleanEmail);
+      await apiRequest<{ ok: boolean }>('/api/auth/reset-password', {
+        method: 'POST',
+        requireAuth: false,
+        body: { email: cleanEmail },
+        fallbackError: 'Unable to send password reset email.',
+      });
     } catch (err) {
-      const msg = formatFirebaseAuthError(err);
+      const msg = formatAuthError(err);
       setAuthError(msg);
       throw new Error(msg);
     }
@@ -564,9 +328,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signOut = useCallback(async () => {
     setAuthError(null);
-    pendingRegistrationRef.current = null;
-    await firebaseSignOut(auth);
-    setProfileReadyUid(null);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors during sign-out cleanup
+    }
+    clearAuthTokens();
+    setAuthUser(null);
     setProfile(null);
     setExpenses([]);
     setMonthlyBudgets([]);
@@ -575,6 +343,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setGoals([]);
     setMessages([]);
   }, []);
+
+  const uid = authUser?.uid ?? null;
 
   const updateProfile = useCallback(
     async (
@@ -613,34 +383,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         sanitized.monthlySavings = savings;
       }
 
-      const path = `users/${uid}`;
-      try {
-        await updateDoc(doc(db, 'users', uid), {
-          ...sanitized,
-          updatedAt: serverTimestamp(),
-        });
-        if (sanitized.displayName && auth.currentUser) {
-          await updateFirebaseAuthProfile(auth.currentUser, { displayName: sanitized.displayName });
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, path);
-        throw err;
-      }
+      const data = await apiRequest<{ profile: UserProfile }>('/api/profile', {
+        method: 'PATCH',
+        body: sanitized,
+        fallbackError: 'Unable to update your profile.',
+      });
+      setProfile(data.profile);
+      setAuthUser((prev) =>
+        prev ? { ...prev, displayName: data.profile.displayName } : prev,
+      );
     },
     [uid],
   );
-
-  const resetAlertsReadIfNeeded = useCallback(async () => {
-    if (!uid || !profile?.alertsMarkedRead) return;
-    try {
-      await updateDoc(doc(db, 'users', uid), {
-        alertsMarkedRead: false,
-        updatedAt: serverTimestamp(),
-      });
-    } catch {
-      // Non-blocking best-effort refresh so newly triggered alerts re-appear on the bell badge
-    }
-  }, [uid, profile?.alertsMarkedRead]);
 
   const validateAndSanitizeExpense = useCallback((input: ExpenseWriteInput) => {
     const cleanTitle = input.title.trim().slice(0, SCHEMA_LIMITS.EXPENSE_TITLE_MAX);
@@ -687,28 +441,16 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('You must be signed in to add an expense.');
       }
       const clean = validateAndSanitizeExpense(input);
-      const id = generateId('exp');
-      const path = `users/${uid}/expenses/${id}`;
-      try {
-        await setDoc(doc(db, 'users', uid, 'expenses', id), {
-          ownerId: uid,
-          title: clean.title,
-          description: clean.description,
-          category: clean.category,
-          amount: clean.amount,
-          date: clean.date,
-          paymentMethod: clean.paymentMethod,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        await resetAlertsReadIfNeeded();
-        return id;
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, path);
-        throw err;
-      }
+      const data = await apiRequest<{ expense: Expense }>('/api/expenses', {
+        method: 'POST',
+        body: clean,
+        fallbackError: 'Unable to save expense.',
+      });
+      setExpenses((prev) => sortExpenses([data.expense, ...prev]));
+      setProfile((prev) => (prev ? { ...prev, alertsMarkedRead: false } : prev));
+      return data.expense.id;
     },
-    [uid, validateAndSanitizeExpense, resetAlertsReadIfNeeded],
+    [uid, validateAndSanitizeExpense],
   );
 
   const updateExpense = useCallback(
@@ -717,25 +459,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('You must be signed in to update an expense.');
       }
       const clean = validateAndSanitizeExpense(input);
-      const path = `users/${uid}/expenses/${id}`;
-      try {
-        await updateDoc(doc(db, 'users', uid, 'expenses', id), {
-          title: clean.title,
-          description: clean.description,
-          merchant: deleteField(),
-          category: clean.category,
-          amount: clean.amount,
-          date: clean.date,
-          paymentMethod: clean.paymentMethod,
-          updatedAt: serverTimestamp(),
-        });
-        await resetAlertsReadIfNeeded();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, path);
-        throw err;
-      }
+      const data = await apiRequest<{ expense: Expense }>(`/api/expenses/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: clean,
+        fallbackError: 'Unable to update expense.',
+      });
+      setExpenses((prev) => sortExpenses(prev.map((e) => (e.id === id ? data.expense : e))));
+      setProfile((prev) => (prev ? { ...prev, alertsMarkedRead: false } : prev));
     },
-    [uid, validateAndSanitizeExpense, resetAlertsReadIfNeeded],
+    [uid, validateAndSanitizeExpense],
   );
 
   const deleteExpense = useCallback(
@@ -743,13 +475,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!uid) {
         throw new Error('You must be signed in to delete an expense.');
       }
-      const path = `users/${uid}/expenses/${id}`;
-      try {
-        await deleteDoc(doc(db, 'users', uid, 'expenses', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, path);
-        throw err;
-      }
+      await apiRequest<{ ok: boolean }>(`/api/expenses/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        fallbackError: 'Unable to delete expense.',
+      });
+      setExpenses((prev) => prev.filter((e) => e.id !== id));
     },
     [uid],
   );
@@ -788,17 +518,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         );
       }
 
-      const canonicalCategories: CategoryBudgetMap = {
-        Food: cleanCategories.Food,
-        Transport: cleanCategories.Transport,
-        Education: cleanCategories.Education,
-        Shopping: cleanCategories.Shopping,
-        Entertainment: cleanCategories.Entertainment,
-        Healthcare: cleanCategories.Healthcare,
-        Others: cleanCategories.Others,
-      };
-
-      return { totalBudget, categoryBudgets: canonicalCategories };
+      return { totalBudget, categoryBudgets: cleanCategories };
     },
     [],
   );
@@ -822,46 +542,28 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         categoryBudgets: input.categoryBudgets,
       });
 
-      const budgetId = formatBudgetId(year, month);
-      const ref = doc(db, 'users', uid, 'budgets', budgetId);
-      const path = `users/${uid}/budgets/${budgetId}`;
+      const existingLocal = monthlyBudgets.find((b) => b.year === year && b.month === month);
+      if (existingLocal) {
+        throw new Error(
+          `A budget for ${formatMonthYearLabel(year, month)} already exists. Edit the existing budget instead of creating a duplicate.`,
+        );
+      }
 
-      try {
-        const existingSnap = await getDoc(ref);
-        if (existingSnap.exists()) {
-          throw new Error(
-            `A budget for ${formatMonthYearLabel(year, month)} already exists. Edit the existing budget instead of creating a duplicate.`,
-          );
-        }
-
-        await setDoc(ref, {
-          ownerId: uid,
+      const data = await apiRequest<{ budget: MonthlyBudget }>('/api/budgets', {
+        method: 'POST',
+        body: {
           month,
           year,
           totalBudget: clean.totalBudget,
-          categoryBudgets: {
-            Food: clean.categoryBudgets.Food,
-            Transport: clean.categoryBudgets.Transport,
-            Education: clean.categoryBudgets.Education,
-            Shopping: clean.categoryBudgets.Shopping,
-            Entertainment: clean.categoryBudgets.Entertainment,
-            Healthcare: clean.categoryBudgets.Healthcare,
-            Others: clean.categoryBudgets.Others,
-          },
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        await resetAlertsReadIfNeeded();
-        return budgetId;
-      } catch (err) {
-        if (err instanceof Error && err.message.includes('already exists')) {
-          throw err;
-        }
-        handleFirestoreError(err, OperationType.CREATE, path);
-        throw err;
-      }
+          categoryBudgets: clean.categoryBudgets,
+        },
+        fallbackError: 'Unable to create monthly budget.',
+      });
+      setMonthlyBudgets((prev) => sortBudgets([data.budget, ...prev.filter((b) => b.id !== data.budget.id)]));
+      setProfile((prev) => (prev ? { ...prev, alertsMarkedRead: false } : prev));
+      return data.budget.id;
     },
-    [uid, validateBudgetPayload, resetAlertsReadIfNeeded],
+    [uid, validateBudgetPayload, monthlyBudgets],
   );
 
   const updateMonthlyBudget = useCallback(
@@ -873,28 +575,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('You must be signed in to update a budget.');
       }
       const clean = validateBudgetPayload(input);
-      const path = `users/${uid}/budgets/${id}`;
-      try {
-        await updateDoc(doc(db, 'users', uid, 'budgets', id), {
-          totalBudget: clean.totalBudget,
-          categoryBudgets: {
-            Food: clean.categoryBudgets.Food,
-            Transport: clean.categoryBudgets.Transport,
-            Education: clean.categoryBudgets.Education,
-            Shopping: clean.categoryBudgets.Shopping,
-            Entertainment: clean.categoryBudgets.Entertainment,
-            Healthcare: clean.categoryBudgets.Healthcare,
-            Others: clean.categoryBudgets.Others,
-          },
-          updatedAt: serverTimestamp(),
-        });
-        await resetAlertsReadIfNeeded();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, path);
-        throw err;
-      }
+      const data = await apiRequest<{ budget: MonthlyBudget }>(`/api/budgets/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: clean,
+        fallbackError: 'Unable to update monthly budget.',
+      });
+      setMonthlyBudgets((prev) => sortBudgets(prev.map((b) => (b.id === id ? data.budget : b))));
+      setProfile((prev) => (prev ? { ...prev, alertsMarkedRead: false } : prev));
     },
-    [uid, validateBudgetPayload, resetAlertsReadIfNeeded],
+    [uid, validateBudgetPayload],
   );
 
   const updateCategoryBudgetLimit = useCallback(
@@ -918,48 +607,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error(`${category} budget cannot exceed ₹1,00,00,000.`);
       }
 
-      const ref = doc(db, 'users', uid, 'budgets', id);
-      const path = `users/${uid}/budgets/${id}`;
-      let liveTotalBudget = 0;
-      const liveCategories = createEmptyCategoryBudgets();
-
-      try {
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          throw new Error('Monthly budget record could not be found.');
-        }
-        const data = snap.data();
-        liveTotalBudget = roundCurrency(Number(data.totalBudget));
-        const rawCb = (data.categoryBudgets ?? {}) as Record<string, unknown>;
-        for (const cat of EXPENSE_CATEGORIES) {
-          const rawVal = rawCb[cat] ?? rawCb[cat.toLowerCase()];
-          const parsed = typeof rawVal === 'number' ? rawVal : Number(rawVal);
-          liveCategories[cat] = Number.isFinite(parsed) && parsed >= 0 ? roundCurrency(parsed) : 0;
-        }
-      } catch (err) {
-        if (err instanceof Error && err.message.includes('could not be found')) {
-          throw err;
-        }
-        handleFirestoreError(err, OperationType.GET, path);
-        throw err;
-      }
-
-      const nextCategories: CategoryBudgetMap = {
-        ...liveCategories,
-        [category]: numericLimit,
-      };
-      const nextAllocated = sumCategoryBudgets(nextCategories);
-      const nextTotal =
-        autoIncreaseTotal && nextAllocated > liveTotalBudget
-          ? nextAllocated
-          : liveTotalBudget;
-
-      await updateMonthlyBudget(id, {
-        totalBudget: nextTotal,
-        categoryBudgets: nextCategories,
-      });
+      const data = await apiRequest<{ budget: MonthlyBudget }>(
+        `/api/budgets/${encodeURIComponent(id)}/category`,
+        {
+          method: 'PATCH',
+          body: {
+            category,
+            limit: numericLimit,
+            autoIncreaseTotal,
+          },
+          fallbackError: 'Unable to update category budget limit.',
+        },
+      );
+      setMonthlyBudgets((prev) => sortBudgets(prev.map((b) => (b.id === id ? data.budget : b))));
+      setProfile((prev) => (prev ? { ...prev, alertsMarkedRead: false } : prev));
     },
-    [uid, updateMonthlyBudget],
+    [uid],
   );
 
   const deleteMonthlyBudget = useCallback(
@@ -967,13 +630,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!uid) {
         throw new Error('You must be signed in to delete a budget.');
       }
-      const path = `users/${uid}/budgets/${id}`;
-      try {
-        await deleteDoc(doc(db, 'users', uid, 'budgets', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, path);
-        throw err;
-      }
+      await apiRequest<{ ok: boolean }>(`/api/budgets/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        fallbackError: 'Unable to delete monthly budget.',
+      });
+      setMonthlyBudgets((prev) => prev.filter((b) => b.id !== id));
     },
     [uid],
   );
@@ -1005,24 +666,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('Please choose a valid target date.');
       }
       const cleanIcon = (input.icon || 'savings').slice(0, SCHEMA_LIMITS.ICON_MAX);
-      const id = generateId('goal');
 
-      const path = `users/${uid}/goals/${id}`;
-      try {
-        await setDoc(doc(db, 'users', uid, 'goals', id), {
-          ownerId: uid,
+      const data = await apiRequest<{ goal: SavingsGoal }>('/api/goals', {
+        method: 'POST',
+        body: {
           name: cleanName,
           targetAmount: cleanTarget,
           savedAmount: cleanSaved,
           targetDate: input.targetDate,
           icon: cleanIcon,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, path);
-        throw err;
-      }
+        },
+        fallbackError: 'Unable to save savings goal.',
+      });
+      setGoals((prev) => [...prev, data.goal]);
     },
     [uid],
   );
@@ -1037,36 +693,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         throw new Error('Contribution amount must be between ₹1 and ₹1,00,00,000.');
       }
 
-      const goalRef = doc(db, 'users', uid, 'goals', id);
-      const userRef = doc(db, 'users', uid);
-      const path = `users/${uid}/goals/${id}`;
-      try {
-        const [goalSnap, userSnap] = await Promise.all([getDoc(goalRef), getDoc(userRef)]);
-        if (!goalSnap.exists()) {
-          throw new Error('Savings goal could not be found.');
-        }
-        const liveSaved = Number(goalSnap.data().savedAmount || 0);
-        const liveMonthlySavings = userSnap.exists() ? Number(userSnap.data().monthlySavings || 0) : 0;
-
-        const nextSaved = roundCurrency(Math.min(100000000, liveSaved + addAmt));
-        const nextMonthlySavings = roundCurrency(Math.min(10000000, liveMonthlySavings + addAmt));
-
-        const batch = writeBatch(db);
-        batch.update(goalRef, {
-          savedAmount: nextSaved,
-          updatedAt: serverTimestamp(),
-        });
-        batch.update(userRef, {
-          monthlySavings: nextMonthlySavings,
-          updatedAt: serverTimestamp(),
-        });
-        await batch.commit();
-      } catch (err) {
-        if (err instanceof Error && err.message.includes('could not be found')) {
-          throw err;
-        }
-        handleFirestoreError(err, OperationType.UPDATE, path);
-        throw err;
+      const data = await apiRequest<{ goal: SavingsGoal; profile: UserProfile }>(
+        `/api/goals/${encodeURIComponent(id)}/contribute`,
+        {
+          method: 'POST',
+          body: { amount: addAmt },
+          fallbackError: 'Unable to contribute to savings goal.',
+        },
+      );
+      setGoals((prev) => prev.map((g) => (g.id === id ? data.goal : g)));
+      if (data.profile) {
+        setProfile(data.profile);
       }
     },
     [uid],
@@ -1077,27 +714,26 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!uid) {
         throw new Error('You must be signed in to delete a savings goal.');
       }
-      const path = `users/${uid}/goals/${id}`;
-      try {
-        await deleteDoc(doc(db, 'users', uid, 'goals', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, path);
-        throw err;
-      }
+      await apiRequest<{ ok: boolean }>(`/api/goals/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        fallbackError: 'Unable to delete savings goal.',
+      });
+      setGoals((prev) => prev.filter((g) => g.id !== id));
     },
     [uid],
   );
 
   const markAllAlertsRead = useCallback(async () => {
     if (!uid) return;
-    const path = `users/${uid}`;
     try {
-      await updateDoc(doc(db, 'users', uid), {
-        alertsMarkedRead: true,
-        updatedAt: serverTimestamp(),
+      const data = await apiRequest<{ profile: UserProfile }>('/api/profile', {
+        method: 'PATCH',
+        body: { alertsMarkedRead: true },
+        fallbackError: 'Unable to mark alerts as read.',
       });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, path);
+      setProfile(data.profile);
+    } catch {
+      // Non-blocking fallback
     }
   }, [uid]);
 
@@ -1106,35 +742,25 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!uid) return;
       const clean = content.trim().slice(0, SCHEMA_LIMITS.CHAT_CONTENT_MAX);
       if (!clean) return;
-      const id = generateId('msg');
 
-      const path = `users/${uid}/chatMessages/${id}`;
-      try {
-        await setDoc(doc(db, 'users', uid, 'chatMessages', id), {
-          ownerId: uid,
-          role,
-          content: clean,
-          createdAt: serverTimestamp(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, path);
-      }
+      const data = await apiRequest<{ message: ChatMessage }>('/api/chat', {
+        method: 'POST',
+        body: { role, content: clean },
+        fallbackError: 'Unable to save chat message.',
+      });
+      setMessages((prev) => [...prev, data.message]);
     },
     [uid],
   );
 
   const clearChatMessages = useCallback(async () => {
     if (!uid || messages.length === 0) return;
-    const batch = writeBatch(db);
-    for (const m of messages) {
-      batch.delete(doc(db, 'users', uid, 'chatMessages', m.id));
-    }
-    try {
-      await batch.commit();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `users/${uid}/chatMessages`);
-    }
-  }, [uid, messages]);
+    await apiRequest<{ ok: boolean }>('/api/chat', {
+      method: 'DELETE',
+      fallbackError: 'Unable to clear chat history.',
+    });
+    setMessages([]);
+  }, [uid, messages.length]);
 
   const daysLeftInMonth = useMemo(() => getDaysLeftInCurrentMonth(), []);
   const currentMonthLabel = useMemo(() => getCurrentMonthLabel(), []);
@@ -1400,7 +1026,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const value: FinanceContextValue = {
     authReady,
-    firebaseUser,
+    authUser,
     profile,
     expenses,
     currentMonthExpenses,
@@ -1427,7 +1053,6 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     clearAuthError,
     registerWithEmail,
     loginWithEmail,
-    signInWithGoogle,
     resetPassword,
     signOut,
     updateProfile,
