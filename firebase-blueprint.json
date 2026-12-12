@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student financial profile, allowance configuration, and alert read state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Student email address (PII, owner-only)."
+        },
+        "program": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Degree program and semester label."
+        },
+        "monthlyAllowance": {
+          "type": "number",
+          "description": "Monthly allowance in INR."
+        },
+        "monthlySavings": {
+          "type": "number",
+          "description": "Amount saved in the current month in INR."
+        },
+        "alertsMarkedRead": {
+          "type": "boolean",
+          "description": "Whether the user has marked spending alerts as read."
+        },
+        "seededDemo": {
+          "type": "boolean",
+          "description": "Sentinel flag indicating whether starter student data was loaded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "program",
+        "monthlyAllowance",
+        "monthlySavings",
+        "alertsMarkedRead",
+        "seededDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "An individual user-specific expense transaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Required expense title."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional notes or details about the expense."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Food",
+            "Transport",
+            "Education",
+            "Shopping",
+            "Entertainment",
+            "Healthcare",
+            "Others"
+          ],
+          "description": "Expense spending category."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount in Indian Rupees (INR), strictly greater than 0."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "ISO date string YYYY-MM-DD."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "UPI",
+            "Debit",
+            "Cash",
+            "Card"
+          ],
+          "description": "Payment instrument used."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "category",
+        "amount",
+        "date",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Monthly spending budget with category-wise allocations stored under users/{uid}/budgets/{YYYY-MM}.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Calendar month (1 = January through 12 = December)."
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100,
+          "description": "Four-digit calendar year."
+        },
+        "totalBudget": {
+          "type": "number",
+          "description": "Total monthly spending limit in Indian Rupees (INR), strictly greater than 0."
+        },
+        "categoryBudgets": {
+          "type": "object",
+          "description": "Category-wise spending limits in INR for all 7 standard categories.",
+          "properties": {
+            "Food": { "type": "number" },
+            "Transport": { "type": "number" },
+            "Education": { "type": "number" },
+            "Shopping": { "type": "number" },
+            "Entertainment": { "type": "number" },
+            "Healthcare": { "type": "number" },
+            "Others": { "type": "number" }
+          },
+          "required": [
+            "Food",
+            "Transport",
+            "Education",
+            "Shopping",
+            "Entertainment",
+            "Healthcare",
+            "Others"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "month",
+        "year",
+        "totalBudget",
+        "categoryBudgets",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Student savings target with progress tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Savings milestone name."
+        },
+        "targetAmount": {
+          "type": "number",
+          "description": "Target amount in INR."
+        },
+        "savedAmount": {
+          "type": "number",
+          "description": "Amount saved so far in INR."
+        },
+        "targetDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "Target date YYYY-MM-DD."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Material symbol icon name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "targetAmount",
+        "savedAmount",
+        "targetDate",
+        "icon",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversation message with MoneyMate AI assistant.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "description": "Message sender role."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Message text content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was stored."
+        }
+      },
+      "required": [
+        "ownerId",
+        "role",
+        "content",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only student financial profile and preferences."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/Expense"
+      },
+      "description": "Student expense records scoped to the owner."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": {
+        "$ref": "#/entities/Budget"
+      },
+      "description": "Monthly category budgets scoped to the owner."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": {
+        "$ref": "#/entities/SavingsGoal"
+      },
+      "description": "Student savings goals scoped to the owner."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "AI financial assistant chat history scoped to the owner."
+    }
+  }
+}

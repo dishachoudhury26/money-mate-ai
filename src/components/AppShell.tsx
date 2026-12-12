@@ -23,7 +23,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const {
-    authUser,
+    firebaseUser,
     profile,
     remainingBalance,
     unreadAlertCount,
@@ -37,8 +37,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const safeDisplayName = profile?.displayName || authUser?.displayName || 'Student';
-  const safeEmail = profile?.email || authUser?.email || '';
+  const safeDisplayName = profile?.displayName || firebaseUser?.displayName || 'Student';
+  const safeEmail = profile?.email || firebaseUser?.email || '';
   const safeProgram = profile?.program || 'Student';
   const safeAllowance = profile?.monthlyAllowance ?? 0;
   const safeSavings = profile?.monthlySavings ?? 0;
@@ -52,7 +52,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [savingSettings, setSavingSettings] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const providerLabel = 'Email Account • Synced';
+  const providerId = firebaseUser?.providerData?.[0]?.providerId;
+  const providerLabel =
+    providerId === 'google.com' ? 'Google Account • Synced' : 'Email Account • Synced';
 
   const openSettings = useCallback(() => {
     setEditName(safeDisplayName);

@@ -589,7 +589,7 @@ export const ExpenseTrackerScreen: React.FC<ExpenseTrackerScreenProps> = ({ focu
           <div>
             <h2 className="font-headline text-headline-sm text-light-on-surface">Log New Expense</h2>
             <p className="font-body text-body-sm text-light-on-surface-variant">
-              Saved directly to your Supabase database and reflected on your dashboard instantly.
+              Saved directly to your account in Cloud Firestore and reflected on your dashboard instantly.
             </p>
           </div>
           <span
@@ -1369,7 +1369,7 @@ export const ExpenseTrackerScreen: React.FC<ExpenseTrackerScreenProps> = ({ focu
                 </h2>
                 <p className="font-body text-body-sm text-light-on-surface-variant text-pretty">
                   Remove <strong className="text-light-on-surface">{deletingExpense.title}</strong> (
-                  {formatINR(deletingExpense.amount)}) from your Supabase records? This cannot be undone.
+                  {formatINR(deletingExpense.amount)}) from your Cloud Firestore records? This cannot be undone.
                 </p>
               </div>
             </div>

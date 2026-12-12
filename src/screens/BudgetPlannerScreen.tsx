@@ -541,7 +541,7 @@ export const BudgetPlannerScreen: React.FC = () => {
             Budget Planner
           </h1>
           <p className="font-body text-body-md text-light-on-surface-variant">
-            Plan monthly spending limits across all 7 categories with live Supabase expense tracking and historical insights.
+            Plan monthly spending limits across all 7 categories with live Firestore expense tracking and historical insights.
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm">
@@ -715,7 +715,7 @@ export const BudgetPlannerScreen: React.FC = () => {
             progress_activity
           </span>
           <span className="font-body text-body-md text-light-on-surface-variant">
-            Syncing monthly budgets from Supabase...
+            Syncing monthly budgets from Cloud Firestore...
           </span>
         </section>
       )}
@@ -1264,7 +1264,7 @@ export const BudgetPlannerScreen: React.FC = () => {
               Historical Monthly Budgets
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant">
-              Every month is preserved independently in Supabase — select any month to inspect its category breakdown.
+              Every month is preserved independently in Cloud Firestore — select any month to inspect its category breakdown.
             </p>
           </div>
 
